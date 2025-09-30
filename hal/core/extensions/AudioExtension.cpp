@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
@@ -53,6 +53,7 @@ void AudioExtension::audio_extn_get_parameters(struct str_parms *query, struct s
 }
 void AudioExtension::audio_extn_set_parameters(struct str_parms *params) {
     mHfpExtension->audio_extn_hfp_set_parameters(params);
+    mBtSinkExtension->audio_extn_btsink_set_parameters(params);
     mFmExtension->audio_extn_fm_set_parameters(params);
     audio_feature_stats_set_parameters(params);
 }
@@ -380,6 +381,31 @@ feature_disabled:
     hfp_set_mic_mute = NULL;
     hfp_set_mic_mute2 = NULL;
     hfp_set_parameters = NULL;
+}
+
+BtSinkExtension::~BtSinkExtension() {}
+BtSinkExtension::BtSinkExtension() : AudioExtensionBase(kBtSinkLibrary, isExtensionEnabled(kBtSinkProperty)) {
+    LOG(VERBOSE) << __func__ << " Enter";
+    if (mHandle != nullptr) {
+        if (!(btsink_set_parameters = (set_parameters_t)dlsym(mHandle, "btsink_set_parameters"))) {
+            LOG(ERROR) << __func__ << " dlsym failed";
+            goto feature_disabled;
+        }
+        LOG(VERBOSE) << __func__ << "---- Feature BT Sink is Enabled ----";
+        return;
+    }
+
+feature_disabled:
+    if (mHandle) {
+        dlclose(mHandle);
+        mHandle = NULL;
+    }
+
+    btsink_set_parameters = NULL;
+}
+
+void BtSinkExtension::audio_extn_btsink_set_parameters(struct str_parms *params) {
+    if (btsink_set_parameters) btsink_set_parameters(params);
 }
 
 FmExtension::~FmExtension() {}
