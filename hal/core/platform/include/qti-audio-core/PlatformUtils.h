@@ -145,7 +145,10 @@ std::unique_ptr<T, CustomDeletor> allocate(int size) {
     return std::unique_ptr<T, CustomDeletor>{obj, free};
 }
 
-pal_device getDummyOutDevice() noexcept;
-pal_device getDummyInDevice() noexcept;
+/**
+ * Returns a default dummy device.
+ * If `isInput` is true, returns an output dummy device; otherwise, an input dummy device.
+ */
+pal_device getDefaultDummyDevice(const bool isInput) noexcept;
 
 } // namespace qti::audio::core
