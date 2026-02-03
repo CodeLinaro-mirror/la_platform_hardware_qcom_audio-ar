@@ -220,6 +220,7 @@ void StreamMmapBase::cacheCurrentPosition() {
 
 ::android::status_t StreamMmapBase::standby() {
     LOG(DEBUG) << __func__ << mLogPrefix;
+    std::lock_guard l(mSyncLock);
     if (mPalHandle != nullptr) {
         stopMMAP();
         ::pal_stream_close(mPalHandle);
@@ -270,6 +271,7 @@ void StreamMmapBase::shutdown() {
 
 ndk::ScopedAStatus StreamMmapBase::setConnectedDevices(
         const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices) {
+    std::lock_guard l(mSyncLock);
     mWorker->setIsConnected(!devices.empty());
     mConnectedDevices = devices;
 
@@ -277,6 +279,7 @@ ndk::ScopedAStatus StreamMmapBase::setConnectedDevices(
 }
 
 ndk::ScopedAStatus StreamMmapBase::reconfigureConnectedDevices() {
+    std::lock_guard l(mSyncLock);
     return configureConnectedDevices_I();
 }
 
@@ -366,6 +369,7 @@ ndk::ScopedAStatus StreamMmapBase::configureMMapStream(
 
 ndk::ScopedAStatus StreamMmapBase::createMmapBuffer(
         ::aidl::android::hardware::audio::core::MmapBufferDescriptor* desc) {
+    std::lock_guard l(mSyncLock);
     return createOrGetMmapBuffer(desc);
 }
 

@@ -137,13 +137,14 @@ StreamOutPrimary::~StreamOutPrimary() {
 // start of methods called from IModule
 ndk::ScopedAStatus StreamOutPrimary::setConnectedDevices(
         const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices) {
+    std::lock_guard l(mSyncLock);
     mWorker->setIsConnected(!devices.empty());
     mConnectedDevices = devices;
-
     return configureConnectedDevices_I();
 }
 
 ndk::ScopedAStatus StreamOutPrimary::reconfigureConnectedDevices() {
+    std::lock_guard l(mSyncLock);
     return configureConnectedDevices_I();
 }
 
@@ -275,6 +276,7 @@ void StreamOutPrimary::resume() {
 }
 
 ::android::status_t StreamOutPrimary::standby() {
+    std::lock_guard l(mSyncLock);
     if (!mPalHandle) {
         LOG(WARNING) << __func__ << mLogPrefix << ": stream is not configured ";
         return ::android::OK;
@@ -309,8 +311,13 @@ void StreamOutPrimary::resume() {
     }
 
     if (!mPalHandle) {
-        // configure on first transfer or after stand by
-        configure();
+        {
+            std::lock_guard l(mSyncLock);
+            if (!mPalHandle) {
+                // configure on first transfer or after stand by
+                configure();
+            }
+        }
         if (!mPalHandle) {
             LOG(ERROR) << __func__ << mLogPrefix << ": failed to configure";
             return onWriteError(frameCount, actualFrameCount);
@@ -474,6 +481,7 @@ void StreamOutPrimary::resume() {
 }
 
 void StreamOutPrimary::shutdown() {
+    std::lock_guard l(mSyncLock);
     shutdown_I();
 }
 
@@ -793,6 +801,7 @@ size_t StreamOutPrimary::getPlatformDelay() const noexcept {
         *consumedFrameCount = 0;
         return ::android::DEAD_OBJECT;
     } else {
+        std::lock_guard l(mSyncLock);
         shutdown_I();
     }
     auto& sampleRate = mMixPortConfig.sampleRate.value().value;

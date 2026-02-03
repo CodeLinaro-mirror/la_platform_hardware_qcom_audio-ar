@@ -106,12 +106,14 @@ ndk::ScopedAStatus StreamInPrimary::getActiveMicrophones(
 // start of methods called from IModule
 ndk::ScopedAStatus StreamInPrimary::setConnectedDevices(
         const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices) {
+    std::lock_guard l(mSyncLock);
     mWorker->setIsConnected(!devices.empty());
     mConnectedDevices = devices;
     return configureConnectedDevices_I();
 }
 
 ndk::ScopedAStatus StreamInPrimary::reconfigureConnectedDevices() {
+    std::lock_guard l(mSyncLock);
     return configureConnectedDevices_I();
 }
 
@@ -226,6 +228,7 @@ void StreamInPrimary::resume() {
 }
 
 ::android::status_t StreamInPrimary::standby() {
+    std::lock_guard l(mSyncLock);
     if (!mPalHandle) {
         LOG(WARNING) << __func__ << mLogPrefix << ": stream is not configured ";
         return ::android::OK;
@@ -241,7 +244,10 @@ void StreamInPrimary::resume() {
 }
 
 ::android::status_t StreamInPrimary::onReadError(const size_t sleepFrameCount) {
-    shutdown_I();
+    {
+        std::lock_guard l(mSyncLock);
+        shutdown_I();
+    }
     if (mTag == Usecase::COMPRESS_CAPTURE) {
         LOG(ERROR) << __func__ << mLogPrefix << ": cannot afford read failure for compress";
         return ::android::UNEXPECTED_NULL;
@@ -265,7 +271,12 @@ void StreamInPrimary::resume() {
     int32_t bytesRead = 0;
 
     if (!mPalHandle) {
-        configure();
+        {
+            std::lock_guard l(mSyncLock);
+            if (!mPalHandle) {
+                configure();
+            }
+        }
         if (!mPalHandle) {
             LOG(ERROR) << __func__ << mLogPrefix << ": failed to configure";
             *actualFrameCount = frameCount;
@@ -364,6 +375,7 @@ void StreamInPrimary::resume() {
 }
 
 void StreamInPrimary::shutdown() {
+    std::lock_guard l(mSyncLock);
     return shutdown_I();
 }
 
