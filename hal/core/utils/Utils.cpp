@@ -189,6 +189,21 @@ bool isOutputSpeakerEarpiece(const AudioDevice& d) noexcept {
     return false;
 }
 
+bool isSpeaker(const AudioDevice& d) noexcept {
+    if (d.type.type == AudioDeviceType::OUT_SPEAKER) {
+        return true;
+    }
+    return false;
+}
+
+bool isHeadPhone(const AudioDevice& d) noexcept {
+    if (d.type.type == AudioDeviceType::OUT_HEADPHONE ||
+        d.type.type == AudioDeviceType::OUT_HEADSET) {
+        return true;
+    }
+    return false;
+}
+
 bool hasOutputSpeakerEarpiece(const std::vector<AudioDevice>& devices) noexcept {
     auto itr = std::find_if(devices.cbegin(), devices.cend(), isOutputSpeakerEarpiece);
     return itr != devices.cend();

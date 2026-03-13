@@ -140,6 +140,8 @@ bool isOutputSpeakerEarpiece(const ::aidl::android::media::audio::common::AudioD
 bool hasOutputSpeakerEarpiece(
         const std::vector<::aidl::android::media::audio::common::AudioDevice>&) noexcept;
 
+bool isSpeaker(const ::aidl::android::media::audio::common::AudioDevice&) noexcept;
+bool isHeadPhone(const ::aidl::android::media::audio::common::AudioDevice&) noexcept;
 bool isHdmiDevice(const ::aidl::android::media::audio::common::AudioDevice&) noexcept;
 bool isUsbDevice(const ::aidl::android::media::audio::common::AudioDevice&) noexcept;
 bool isValidAlsaAddr(const std::vector<int>& alsaAddress) noexcept;

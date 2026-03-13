@@ -317,11 +317,27 @@ void Platform::customizePalDevices(const AudioPortConfig& mixPortConfig, const U
 }
 
 std::vector<pal_device> Platform::convertToPalDevices(
-        const std::vector<AudioDevice>& devices) const noexcept {
-    if (devices.size() == 0) {
+        const std::vector<AudioDevice>& inputDevices) const noexcept {
+    if (inputDevices.size() == 0) {
         LOG(ERROR) << __func__ << " the set devices is empty";
         return {};
     }
+
+    std::vector<AudioDevice> devices = inputDevices;
+    bool useCombo = false;
+
+    if (mSpkrComboRouteSupported) {
+        if (devices.size() == 2 &&
+            ((isSpeaker(devices[0]) && isHeadPhone(devices[1])) ||
+             (isSpeaker(devices[1]) && isHeadPhone(devices[0])))) {
+            devices.erase(std::remove_if(devices.begin(), devices.end(), [](const auto& dev) {
+                return isHeadPhone(dev);
+            }), devices.end());
+            useCombo = true;
+            LOG(INFO) << __func__ << " combo spkr+whs routing enabled";
+        }
+    }
+
     std::vector<pal_device> palDevices{devices.size()};
 
     size_t i = 0;
@@ -332,6 +348,10 @@ std::vector<pal_device> Platform::convertToPalDevices(
         }
         palDevices[i].id = palDeviceId;
 
+        if (useCombo && palDevices[i].id == PAL_DEVICE_OUT_SPEAKER) {
+            setPalDeviceCustomKey(palDevices[i], "speaker-and-headphones");
+            LOG(INFO) << __func__ << " setting custom key speaker-and-headphones";
+        }
         /* Todo map each AIDL device type to alteast one PAL device */
         if (palDevices[i].id == PAL_DEVICE_OUT_SPEAKER &&
             device.type.type == AudioDeviceType::OUT_SPEAKER_SAFE) {
@@ -1620,6 +1640,8 @@ Platform::Platform() {
     mSndCardStatus = CARD_STATUS_ONLINE;
     LOG(VERBOSE) << __func__ << " pal register global callback successful";
     mOffloadSpeedSupported = property_get_bool("vendor.audio.offload.playspeed", true);
+    mSpkrComboRouteSupported = property_get_bool("vendor.audio.feature.use_spkr_hs_combo.enable", false);
+    LOG(INFO) << __func__ << " mSpkrComboRouteSupported: " << mSpkrComboRouteSupported;
     MicrophoneInfoParser micInfoParser;
     mMicrophoneInfo = micInfoParser.getMicrophoneInfo();
     mMicrophoneDynamicInfoMap = micInfoParser.getMicrophoneDynamicInfoMap();
