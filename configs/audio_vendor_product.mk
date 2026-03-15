@@ -27,7 +27,7 @@ SOONG_CONFIG_qtiaudio_hy00 := false
 SOONG_CONFIG_qtiaudio_hy11 := false
 SOONG_CONFIG_qtiaudio_hy22 := false
 
-ifeq (,$(wildcard $(QCPATH)/mm-audio-noship))
+ifeq (,$(wildcard $(QCPATH)/audio-algos))
     SOONG_CONFIG_qtiaudio_var11 := true
     SOONG_CONFIG_qtiaudio_hy11 := true
 endif
