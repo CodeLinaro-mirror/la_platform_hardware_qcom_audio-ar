@@ -62,6 +62,7 @@ Telephony::Telephony() {
     // Todo check on default RX device
     mRxDevice = kDefaultRxDevice;
     mTxDevice = getMatchingTxDevice(mRxDevice);
+    callTranslationDirection = CALL_TRANSLATION_DEFAULT;
     tx_call_translation_conf = new call_translation_config();
     rx_call_translation_conf = new call_translation_config();
 }
@@ -100,6 +101,7 @@ ndk::ScopedAStatus Telephony::switchAudioMode(AudioMode newAudioMode) {
         LOG(ERROR) << __func__ << ": illegal mode " << toString(newAudioMode);
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     }
+    AudioExtension::callMode = (int)newAudioMode;
 
     mPlatform.updateCallMode((int)newAudioMode);
 
@@ -181,7 +183,9 @@ ndk::ScopedAStatus Telephony::setTelecomConfig(const TelecomConfig& in_config,
          * remove the telephony lock before handling the streams.
          * unlocking the telephony is necessary because the stream already have telephony instance.
          */
-
+        if(isAnyCallActive()) {
+            updateDevices();
+        }
         lock.unlock();
         triggerHACinVoipPlayback();
         lock.lock();
@@ -199,6 +203,16 @@ void Telephony::setMicMute(const bool muted) {
     }
     if (!mPlatform.setStreamMicMute(mPalHandle, muted)) {
         LOG(ERROR) << __func__ << ": failed";
+    }
+}
+
+void Telephony::setTranslationTxMute(const bool muted) {
+    if (mPalCallTranslationTxHandle != nullptr) {
+        LOG(INFO) << __func__ << ":Mute Translation TX stream with stream handle : 0x" << mPalCallTranslationTxHandle;
+        if (int32_t ret = ::pal_stream_set_mute(mPalCallTranslationTxHandle, muted); ret) {
+            LOG(ERROR) << __func__ << " pal_stream_set_mute failed!!! ret:" << ret;
+            return;
+        }
     }
 }
 
@@ -360,8 +374,7 @@ void Telephony::setDevices(const std::vector<AudioDevice>& devices, const bool u
         /* USB TX capability is ready may later then USB RX devices. Here is to update
          * TX device if voice call already start on USB RX devices.
          */
-        if (isAnyCallActive() &&
-            (mTxDevice.type.type != devices[0].type.type)) {
+        if (mIsVoiceStarted && (mTxDevice.type.type != devices[0].type.type)) {
             if (isUsbDevice(devices[0]) && isUsbDevice(mRxDevice)) {
                 if (!isUsbDeviceConnected(devices[0])) {
                     LOG(DEBUG) << __func__ << ": usb_tx is not connected ";
@@ -370,7 +383,7 @@ void Telephony::setDevices(const std::vector<AudioDevice>& devices, const bool u
             }
             mTxDevice = devices[0];
             updateDevices();
-       }
+        }
     }
 }
 
@@ -473,10 +486,11 @@ void Telephony::onExternalDeviceConnectionChanged(const AudioDevice& extDevice,
              iter++;
         }
         if (CRSPluginDevices.empty()) {
-            mRxDevice = kDefaultRxDevice;
-            mTxDevice = getMatchingTxDevice(mRxDevice);
-            if (mIsCRSStarted)
+            if (mIsCRSStarted) {
+                mRxDevice = kDefaultRxDevice;
+                mTxDevice = getMatchingTxDevice(mRxDevice);
                 updateDevices();
+            }
         } else {
             if (mIsCRSStarted)
                 updateDevices();
@@ -531,10 +545,11 @@ void Telephony::onBluetoothScoEvent(const bool& enable) {
                  iter++;
             }
             if (CRSPluginDevices.empty()) {
-                mRxDevice = kDefaultRxDevice;
-                mTxDevice = getMatchingTxDevice(mRxDevice);
-                if (mIsCRSStarted)
+                if (mIsCRSStarted) {
+                    mRxDevice = kDefaultRxDevice;
+                    mTxDevice = getMatchingTxDevice(mRxDevice);
                     updateDevices();
+                }
             } else {
                 if (mIsCRSStarted)
                     updateDevices();
