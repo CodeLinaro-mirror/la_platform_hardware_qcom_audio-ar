@@ -2451,6 +2451,7 @@ Module::SetParameterToFeatureMap Module::fillSetParameterToFeatureMap() {
                                  {Parameters::kTranslationConfig, Feature::TELEPHONY},
                                  {Parameters::kUvVoiceCueEnable, Feature::GENERIC},
                                  {Parameters::kUvVoiceCueBytes, Feature::GENERIC},
+                                 {Parameters::kVoiceNsRxConfig, Feature::TELEPHONY},
                                  {Parameters::kInCallMusic, Feature::GENERIC},
                                  {Parameters::kTranslateRecord, Feature::GENERIC},
                                  {Parameters::kUHQA, Feature::GENERIC},
