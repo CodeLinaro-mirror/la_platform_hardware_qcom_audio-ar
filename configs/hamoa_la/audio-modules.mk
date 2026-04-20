@@ -112,7 +112,9 @@ AUDIO_MODULES += CRD_hamoa_x1e80100_wsa884x_acdb_cal.acdb
 AUDIO_MODULES += CRD_hamoa_x1e80100_wsa884x_workspaceFileXml.qwsp
 AUDIO_MODULES += QCP_hamoa_x1e80100_wsa884x_acdb_cal.acdb
 AUDIO_MODULES += QCP_hamoa_x1e80100_wsa884x_workspaceFileXml.qwsp
-
+AUDIO_MODULES += fai__2.9.4_0.0__3.0.0_0.0__3.1.2_0.0__3.2.0_0.1__eai_2.25.pmd
+AUDIO_MODULES += fai__4.8.1.35_1.0__3.0.0_0.0__3.1.2_0.0__3.2.0_0.1__eai_2.25_enpuv3.pmd
+AUDIO_MODULES += fai__4.8.14_0.0__3.0.0_0.0__3.1.2_0.0__3.2.0_0.1__eai_2.25.pmd
 AUDIO_MODULES += hk01b_relu_eAI_5.6_eNPU_V6_adsp_i.pmd
 AUDIO_MODULES += click.pcm
 AUDIO_MODULES += double_click.pcm
