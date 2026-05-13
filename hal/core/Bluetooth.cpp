@@ -44,6 +44,7 @@ Bluetooth::Bluetooth() {
 
 ndk::ScopedAStatus Bluetooth::setScoConfig(const ScoConfig& in_config, ScoConfig* _aidl_return) {
     if (Platform::getInstance().isScoManagedByAudio()) {
+        *_aidl_return = mScoConfig;
         return ndk::ScopedAStatus::ok();
     }
     if (in_config.isEnabled.has_value()) {
