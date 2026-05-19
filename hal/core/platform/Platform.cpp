@@ -65,6 +65,27 @@ size_t Platform::getFrameCount(const AudioPortConfig& mixPortConfig, Usecase con
     return numFrames;
 }
 
+size_t Platform::getFrameCount(const AudioPortConfig& mixPortConfig,
+                               const std::vector<AudioDevice>& devices,
+                               Usecase const& inTag) {
+    const auto& tag = (inTag == Usecase::INVALID ? getUsecaseTag(mixPortConfig) : inTag);
+    size_t numFrames = 0;
+
+    if (mUsecaseOpMap.find(tag) != mUsecaseOpMap.end()) {
+        const auto& ops = mUsecaseOpMap[tag];
+        if (ops.getFrameCountWithDevices) {
+            numFrames = ops.getFrameCountWithDevices(mixPortConfig, devices);
+        } else {
+            numFrames = ops.getFrameCount(mixPortConfig);
+        }
+    } else {
+        LOG(ERROR) << __func__ << "usecase not found " << getName(tag);
+    }
+
+    LOG(VERBOSE) << __func__ << " frames: " << numFrames << " for " << getName(tag);
+    return numFrames;
+}
+
 struct BufferConfig Platform::getBufferConfig(const AudioPortConfig& mixPortConfig,
                                               Usecase const& inTag) {
     const auto& tag = (inTag == Usecase::INVALID ? getUsecaseTag(mixPortConfig) : inTag);
@@ -114,8 +135,21 @@ size_t Platform::getMinimumStreamSizeFrames(const std::vector<AudioPortConfig*>&
         return audioPortConfig.ext.getTag() == AudioPortExt::Tag::mix;
     };
 
+    // collect AudioDevice from all device port configs in sources + sinks
+    std::vector<AudioDevice> devices;
+    for (const auto* portConfig : sources) {
+        if (portConfig->ext.getTag() == AudioPortExt::Tag::device) {
+            devices.push_back(portConfig->ext.get<AudioPortExt::Tag::device>().device);
+        }
+    }
+    for (const auto* portConfig : sinks) {
+        if (portConfig->ext.getTag() == AudioPortExt::Tag::device) {
+            devices.push_back(portConfig->ext.get<AudioPortExt::Tag::device>().device);
+        }
+    }
+
     const auto& mixPortConfig = isMixPortConfig(*sources.at(0)) ? *(sources.at(0)) : *(sinks.at(0));
-    return getFrameCount(mixPortConfig);
+    return getFrameCount(mixPortConfig, devices);
 }
 
 std::unique_ptr<pal_stream_attributes> Platform::getPalStreamAttributes(
@@ -1605,6 +1639,8 @@ void Platform::initUsecaseOpMap() {
     mUsecaseOpMap[Usecase::LOW_LATENCY_PLAYBACK] = makeUsecaseOps<LowLatencyPlayback>();
     mUsecaseOpMap[Usecase::DEEP_BUFFER_PLAYBACK] = makeUsecaseOps<DeepBufferPlayback>();
     mUsecaseOpMap[Usecase::ULL_PLAYBACK] = makeUsecaseOps<UllPlayback>();
+    mUsecaseOpMap[Usecase::ULL_PLAYBACK].getFrameCountWithDevices =
+            UllPlayback::getFrameCount;
     mUsecaseOpMap[Usecase::MMAP_PLAYBACK] = makeUsecaseOps<MMapPlayback>();
     mUsecaseOpMap[Usecase::COMPRESS_OFFLOAD_PLAYBACK] = makeUsecaseOps<CompressPlayback>();
     mUsecaseOpMap[Usecase::DIRECT_PCM_PLAYBACK] = makeUsecaseOps<DirectPcmPlayback>();
