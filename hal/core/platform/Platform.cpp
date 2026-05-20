@@ -1366,8 +1366,14 @@ void Platform::initUsecaseOpMap() {
 
     // Record usecases
 #ifdef ECNR_HAL_ENABLE
-    mUsecaseOpMap[Usecase::PCM_RECORD] = makeUsecaseOps<PcmRecordECNR>();
-    mUsecaseOpMap[Usecase::FAST_RECORD] = makeUsecaseOps<FastRecordECNR>();
+    if (property_get_bool("persist.vendor.audio.hw_ts_enable",false)) {
+        LOG(INFO) << "hw_ts_enable is true";
+        mUsecaseOpMap[Usecase::PCM_RECORD] = makeUsecaseOps<PcmRecord>();
+        mUsecaseOpMap[Usecase::FAST_RECORD] = makeUsecaseOps<FastRecord>();
+    } else {
+        mUsecaseOpMap[Usecase::PCM_RECORD] = makeUsecaseOps<PcmRecordECNR>();
+        mUsecaseOpMap[Usecase::FAST_RECORD] = makeUsecaseOps<FastRecordECNR>();
+    }
 #else
     mUsecaseOpMap[Usecase::PCM_RECORD] = makeUsecaseOps<PcmRecord>();
     mUsecaseOpMap[Usecase::FAST_RECORD] = makeUsecaseOps<FastRecord>();

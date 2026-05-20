@@ -96,6 +96,10 @@ StreamInPrimary::StreamInPrimary(StreamContext&& context, const SinkMetadata& si
     os << " IoHandle:" << mMixPortConfig.ext.get<AudioPortExt::Tag::mix>().handle;
     mLogPrefix = os.str();
     readAt = {0};
+#ifdef HARDWARE_TIMESTAMP
+    mPalToMonoOffsetValid = false;
+    mPalToMonoOffsetNs = 0;
+#endif
     LOG(DEBUG) << __func__ << mLogPrefix;
 }
 
@@ -465,6 +469,7 @@ int64_t StreamInPrimary::GetSourceLatency() {
 #ifdef HARDWARE_TIMESTAMP
         if (palBuffer.ts) {
             free(palBuffer.ts);
+            palBuffer.ts = nullptr;
         }
 #endif
         return onReadError(frameCount);
@@ -532,7 +537,35 @@ void StreamInPrimary::shutdown() {
 #ifndef HARDWARE_TIMESTAMP
     reply->observable.timeNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec - (dsp_latency * 1000LL);
 #else
-    reply->observable.timeNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec;
+    if (hw_ts_enable) {
+
+        const int64_t palReadAtNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec;
+        struct timespec ts {};
+        clock_gettime(CLOCK_MONOTONIC,&ts);
+        const int64_t monoNowNs = (static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
+
+        if (palReadAtNs <= 0 || monoNowNs <= 0) {
+            reply->observable.frames = -1;
+            reply->observable.timeNs = -1;
+            return ::android::OK;
+        }
+
+        if (!mPalToMonoOffsetValid) {
+            mPalToMonoOffsetNs = monoNowNs - palReadAtNs;
+            mPalToMonoOffsetValid = true;
+        }
+
+        int64_t convertedReadAtNs = palReadAtNs + mPalToMonoOffsetNs;
+
+        if (convertedReadAtNs > monoNowNs) {
+            mPalToMonoOffsetNs -= convertedReadAtNs - monoNowNs;
+            convertedReadAtNs = monoNowNs;
+        }
+
+        reply->observable.timeNs = convertedReadAtNs;
+    } else {
+        reply->observable.timeNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec;
+    }
 #endif
     return ::android::OK;
 }
@@ -951,6 +984,10 @@ void StreamInPrimary::shutdown_I() {
         }
     }
     mPalHandle = nullptr;
+#ifdef HARDWARE_TIMESTAMP
+    mPalToMonoOffsetValid = false;
+    mPalToMonoOffsetNs = 0;
+#endif
     mPalHandleMutex.unlock();
 }
 

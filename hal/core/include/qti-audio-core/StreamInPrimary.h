@@ -118,6 +118,10 @@ class StreamInPrimary : public StreamIn, public StreamCommonImpl {
     bool mEffectsApplied = true;
     bool hw_ts_enable = false;
     std::string mLogPrefix = "";
+#ifdef HARDWARE_TIMESTAMP
+    bool mPalToMonoOffsetValid = false;
+    int64_t mPalToMonoOffsetNs = 0;
+#endif
 };
 
 } // namespace qti::audio::core
