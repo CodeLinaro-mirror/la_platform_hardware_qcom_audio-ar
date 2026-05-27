@@ -107,12 +107,12 @@ class StreamInPrimary : public StreamIn, public StreamCommonImpl {
     Platform& mPlatform{Platform::getInstance()};
     const ::aidl::android::media::audio::common::AudioPortConfig& mMixPortConfig;
     struct timespec readAt;
+    std::mutex mPalHandleMutex;   /* mutex for palhandle */
 
   private:
     ::android::status_t onReadError(const size_t sleepFrameCount);
     struct BufferConfig getBufferConfig();
     void applyEffects();
-    std::mutex mPalHandleMutex;   /* mutex for palhandle */
     bool mAECEnabled = false;
     bool mNSEnabled = false;
     bool mEffectsApplied = true;

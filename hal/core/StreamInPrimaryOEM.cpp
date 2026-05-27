@@ -183,10 +183,12 @@ void StreamInPrimaryOEM::shutdown() {
 #ifndef HARDWARE_TIMESTAMP
             clock_gettime(CLOCK_MONOTONIC, &readAt);
 #else
-            if(palBuffer.ts) {
+            if(palBuffer.ts != nullptr) {
                 readAt.tv_sec = palBuffer.ts->tv_sec;
                 readAt.tv_nsec = palBuffer.ts->tv_nsec;
                 free(palBuffer.ts);
+                palBuffer.ts = nullptr;
+                LOG(VERBOSE) << __func__ << mLogPrefixOEM << "palBuffer.ts is freed";
             }
             LOG(VERBOSE) << "hw timestamp sec: " << readAt.tv_sec << "  nsec: " << readAt.tv_nsec;
 #endif
@@ -322,8 +324,10 @@ void StreamInPrimaryOEM::shutdown() {
             LOG(ERROR) << __func__ << mLogPrefixOEM << " read failed, ret:" << std::to_string(bytesRead);
             *actualFrameCount = frameCount;
 #ifdef HARDWARE_TIMESTAMP
-        if (palBuffer.ts) {
+        if (palBuffer.ts != nullptr) {
             free(palBuffer.ts);
+            palBuffer.ts = nullptr;
+            LOG(VERBOSE) << __func__ << mLogPrefixOEM << "palBuffer.ts is freed";
         }
 #endif
              return onReadErrorOEM(frameCount);
@@ -635,7 +639,7 @@ void StreamInPrimaryOEM::shutdown_I() {
     mScd_file_path_index_ul = INVALID_PATH;
     property_set("vendor.audio.ecnr.scd.ul", "");
 
-
+    mPalHandleMutex.lock();
     if (ecnr_ecmx_buffer) {
         ecnr_ecmx_buffer.reset();
     }
@@ -688,6 +692,7 @@ void StreamInPrimaryOEM::shutdown_I() {
     fp_in_dump = NULL;
     fp_out_dump = NULL;
 #endif
+    mPalHandleMutex.unlock();
 }
 
 ::android::status_t StreamInPrimaryOEM::onReadErrorOEM(const size_t sleepFrameCount) {

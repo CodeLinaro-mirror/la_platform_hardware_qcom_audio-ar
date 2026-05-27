@@ -456,13 +456,16 @@ int64_t StreamInPrimary::GetSourceLatency() {
 #ifndef HARDWARE_TIMESTAMP
     clock_gettime(CLOCK_MONOTONIC, &readAt);
 #else
-    if(palBuffer.ts) {
+    if(palBuffer.ts != nullptr) {
         readAt.tv_sec = palBuffer.ts->tv_sec;
         readAt.tv_nsec = palBuffer.ts->tv_nsec;
         free(palBuffer.ts);
+        palBuffer.ts = nullptr;
+        LOG(VERBOSE) << __func__ << mLogPrefix << "palBuffer.ts is freed";
     }
     LOG(VERBOSE) << "hw timestamp sec: " << readAt.tv_sec << "  nsec: " << readAt.tv_nsec;
 #endif
+
     if (bytesRead < 0) {
         LOG(ERROR) << __func__ << mLogPrefix << " read failed, ret:" << std::to_string(bytesRead);
         *actualFrameCount = frameCount;

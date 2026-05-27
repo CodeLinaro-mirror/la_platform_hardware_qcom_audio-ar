@@ -228,6 +228,10 @@ destroy_ring_buffer:
         delete(std::nothrow, pECNR_TuneIFData->txRingbuffer);
         pECNR_TuneIFData->txRingbuffer = NULL;
     }
+    if(pECNR_TuneIFData->pWaitSemaTx != nullptr){
+        free(pECNR_TuneIFData->pWaitSemaTx);
+        pECNR_TuneIFData->pWaitSemaTx = nullptr;
+    }
     pECNR_TuneIFData->enabled = false;
     LOG(ERROR) << __func__ << " End : error " << ret;
     return ret;

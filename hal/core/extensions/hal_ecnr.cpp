@@ -541,9 +541,13 @@ HalECNRExtension::HalECNRExtension() {
             }
 
             ret = find_crc(fp_scd, scd_file_name, dir, data);
-            if(ret)
+            if(ret){
+                free(i_scd_buffer);
+                i_scd_buffer = nullptr;
                 LOG(ERROR) << __func__ << " find_crc failed, ret = " << ret;
-
+                fclose(fp_scd);
+                return ret;
+            }
             *scd_buffer_size = filesize;
             *scd_buffer = i_scd_buffer;
             fclose(fp_scd);
