@@ -1452,6 +1452,8 @@ void Platform::configurePalDevices(
             audioSourceType == ::aidl::android::media::audio::common::AudioSource::UNPROCESSED;
     const bool isSourceCamCorder =
             audioSourceType == ::aidl::android::media::audio::common::AudioSource::CAMCORDER;
+    const bool isSourceVoiceRecognition =
+            audioSourceType == ::aidl::android::media::audio::common::AudioSource::VOICE_RECOGNITION;
     const bool isMic = audioSourceType == ::aidl::android::media::audio::common::AudioSource::MIC;
     const bool isHdrArmEnable = isHDRARMenabled();
     const bool isHdrSpfEnable = isHDRSPFEnabled();
@@ -1469,6 +1471,10 @@ void Platform::configurePalDevices(
         std::for_each(palDevices.begin(), palDevices.end(), [&](auto& palDevice) {
             setPalDeviceCustomKey(palDevice, "audio-record-zoom-on");
         });
+    }
+    if (isSourceVoiceRecognition && getChannelCount(channelLayout) == 2) {
+        std::for_each(palDevices.begin(), palDevices.end(),
+                      [&](auto& palDevice) { setPalDeviceCustomKey(palDevice, "dual-mic"); });
     }
 }
 
