@@ -34,9 +34,11 @@ enum class PlaybackRateStatus { SUCCESS, UNSUPPORTED, ILLEGAL_ARGUMENT };
 using GetLatency = int32_t (*)();
 using GetFrameCount =
         size_t (*)(const ::aidl::android::media::audio::common::AudioPortConfig& portConfig);
+using GetFrameCountWithDevices =
+        size_t (*)(const ::aidl::android::media::audio::common::AudioPortConfig& portConfig,
+                   const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices);
 using GetBufferConfig = struct BufferConfig (*)(
         const ::aidl::android::media::audio::common::AudioPortConfig& portConfig);
-
 /*
  * Helper to map getLatency, getFrameCount, getBufferConfig APIs
  * from platform to audiousecase. While Introducing new usecase
@@ -45,6 +47,7 @@ using GetBufferConfig = struct BufferConfig (*)(
 struct UsecaseOps {
     GetLatency getLatency;
     GetFrameCount getFrameCount;
+    GetFrameCountWithDevices getFrameCountWithDevices{nullptr};
     GetBufferConfig getBufferConfig;
 };
 
@@ -82,6 +85,11 @@ class Platform {
 
     size_t getFrameCount(
             const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig,
+            Usecase const& inTag = Usecase::INVALID);
+
+    size_t getFrameCount(
+            const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig,
+            const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices,
             Usecase const& inTag = Usecase::INVALID);
 
     struct BufferConfig getBufferConfig(

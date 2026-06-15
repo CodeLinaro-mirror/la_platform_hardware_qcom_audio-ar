@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <numeric>
 #include <unordered_set>
+#include <vector>
 
 #define DIV_ROUND_UP(x, y) (((x) + (y)-1) / (y))
 #define ALIGN(x, y) ((y)*DIV_ROUND_UP((x), (y)))
@@ -137,7 +138,6 @@ class PrimaryPlayback : public UsecaseConfig<PrimaryPlayback> {
     constexpr static size_t kPeriodCount = 2;
     constexpr static size_t kPlatformDelayMs = 29;
     constexpr static size_t kPeriodDurationMs = 40;
-
     static size_t getFrameCount(
             const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig);
 
@@ -174,9 +174,14 @@ class UllPlayback : public UsecaseConfig<UllPlayback> {
     constexpr static size_t kPlatformDelayMs = 4;
     constexpr static uint32_t kPeriodCount = 512;
     constexpr static size_t kPeriodDurationMs = 3;
+    constexpr static size_t kPeriodDurationMsBLE = 2;
 
     static size_t getFrameCount(
             const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig);
+
+    static size_t getFrameCount(
+            const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig,
+            const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices);
 
     static int32_t getLatency() { return kPeriodDurationMs + kPlatformDelayMs; }
 };

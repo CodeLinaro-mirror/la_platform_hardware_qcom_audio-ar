@@ -261,6 +261,14 @@ size_t UllPlayback::getFrameCount(const AudioPortConfig& mixPortConfig) {
     return kPeriodDurationMs * getSampleRate(mixPortConfig).value() / 1000;
 }
 
+size_t UllPlayback::getFrameCount(
+        const AudioPortConfig& mixPortConfig,
+        const std::vector<::aidl::android::media::audio::common::AudioDevice>& devices) {
+    LOG(INFO) << __func__ << ": " << "getFrameCountwithDevice: " << "isBLE :" << hasBluetoothLEDevice(devices);
+    const size_t periodMs = hasBluetoothLEDevice(devices) ? kPeriodDurationMsBLE : kPeriodDurationMs;
+    return periodMs * getSampleRate(mixPortConfig).value() / 1000;
+}
+
 // [ULLPlayback End]
 
 // [MMapPlayback Start]
