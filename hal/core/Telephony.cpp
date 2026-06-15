@@ -15,9 +15,9 @@
  */
 
 /*
- * ​​​​​Changes from Qualcomm Innovation Center are provided under the following license:
- * Copyright (c) 2023-2025 Qualcomm Innovation Center, Inc. All rights reserved.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 #define LOG_TAG "AHAL_Telephony_QTI"
@@ -1232,6 +1232,15 @@ ndk::ScopedAStatus Telephony::startCall() {
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
     }
     updateVoiceVolume();
+    if (mIsSlowTalkEnabled) {
+        configureSlowTalk();
+    }
+    if (mIsVolumeBoostEnabled) {
+        configureVolumeBoost();
+    }
+    if (mIsHDVoiceEnabled) {
+        configureHDVoice();
+    }
     if (int32_t ret = ::pal_stream_start(mPalHandle); ret) {
         LOG(ERROR) << __func__ << ": pal stream start failed !!" << ret;
         pal_stream_close(mPalHandle);
