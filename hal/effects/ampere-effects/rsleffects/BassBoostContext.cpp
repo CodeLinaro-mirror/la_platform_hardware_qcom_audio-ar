@@ -123,7 +123,7 @@ RetCode BassBoostContext::setBassBoostStrength(int strength){
     return RetCode::ERROR_ILLEGAL_PARAMETER;
 }
 int BassBoostContext::getBassBoost(){
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     int ret = -1;
     pal_awx_param_t pal_param;
@@ -155,14 +155,14 @@ int BassBoostContext::getBassBoost(){
         LOG(DEBUG) << __func__ << "Parameter fetched successfully! ret: " << Bassbootparams.value;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return Bassbootparams.value;
 }
 
 RetCode BassBoostContext::setOutputDevice(
         const std::vector<aidl::android::media::audio::common::AudioDeviceDescription>& device) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     std::lock_guard lg(mMutex);
     mOutputDevice = device;
@@ -173,13 +173,13 @@ RetCode BassBoostContext::setOutputDevice(
         mTempDisabled = true;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return RetCode::SUCCESS;
 }
 
 int BassBoostContext::updatePalParameters(struct param_type2_t *params) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     pal_awx_param_t *pal_param = (pal_awx_param_t *)malloc(sizeof(pal_awx_param_t));
 
@@ -207,7 +207,7 @@ int BassBoostContext::updatePalParameters(struct param_type2_t *params) {
     if (pal_param) {
         free(pal_param);
     }
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return 0;
 }
 } // namespace aidl::ampere::effects

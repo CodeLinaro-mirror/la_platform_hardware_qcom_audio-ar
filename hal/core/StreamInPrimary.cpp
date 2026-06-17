@@ -479,7 +479,7 @@ int64_t StreamInPrimary::GetSourceLatency() {
     mBytesRead += bytesRead;
     LOG(VERBOSE) << "mBytes read: " << mBytesRead;
     read_frames = mBytesRead / mFrameSizeBytes;
-    struct BufferConfig BufferConfig_ = getBufferConfig();
+    struct BufferConfig BufferConfig_ = mCachedBufferConfig;
     kernel_buffer_size = BufferConfig_.bufferSize * BufferConfig_.bufferCount;
     kernel_frames = kernel_buffer_size / mFrameSizeBytes;
     signed_frames = read_frames + kernel_frames;
@@ -915,6 +915,7 @@ void StreamInPrimary::configure() {
             std::chrono::duration_cast<FloatMillis>(palStartApiEndTime - palStartApiStartTime)
                     .count();
     const float timeTaken = std::chrono::duration_cast<FloatMillis>(endTime - startTime).count();
+    mCachedBufferConfig = getBufferConfig();
     LOG(INFO) << __func__ << mLogPrefix << ": completed in " << timeTaken
               << " ms [pal_stream_open: " << palStreamOpenTimeTaken
               << ", ms pal_stream_start: " << palStreamStartTimeTaken << " ms]";
@@ -973,6 +974,7 @@ void StreamInPrimary::shutdown_I() {
     mPalToMonoOffsetValid = false;
     mPalToMonoOffsetNs = 0;
 #endif
+    mCachedBufferConfig = {};
     mPalHandleMutex.unlock();
 }
 

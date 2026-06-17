@@ -233,13 +233,13 @@ std::vector<uint8_t> SDVCContext::getParameter(std::vector<uint8_t> identifier) 
     responseExtension.bytes.resize(totalSize);
     std::memcpy(responseExtension.bytes.data(), (void*)&paramWriter.getEffectParam(), totalSize);
 
-    LOG(DEBUG) << __func__ << " Exit";
+    LOG(VERBOSE) << __func__ << " Exit";
     return responseExtension.bytes;
 }
 
 RetCode SDVCContext::setOutputDevice(
         const std::vector<aidl::android::media::audio::common::AudioDeviceDescription>& device) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     std::lock_guard lg(mMutex);
     mOutputDevice = device;
@@ -250,13 +250,13 @@ RetCode SDVCContext::setOutputDevice(
         mTempDisabled = true;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return RetCode::SUCCESS;
 }
 
 int SDVCContext::getSdvcCurrentProfile() {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     int ret = -1;
     pal_awx_param_t pal_param;
@@ -286,7 +286,7 @@ int SDVCContext::getSdvcCurrentProfile() {
         LOG(DEBUG) << __func__ << "Parameter fetched successfully! ret: " << params.value;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return params.value;
 }
 
@@ -304,7 +304,7 @@ int SDVCContext::getDeviceInstance() {
 }
 
 int SDVCContext::updatePalParameters(struct param_type2_t *params) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     (void)getDeviceInstance();
 
@@ -325,7 +325,7 @@ int SDVCContext::updatePalParameters(struct param_type2_t *params) {
         return -1 ;
     }
     mModule->setVendorParameters({parameter}, false);
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
     return 0;
 }
 

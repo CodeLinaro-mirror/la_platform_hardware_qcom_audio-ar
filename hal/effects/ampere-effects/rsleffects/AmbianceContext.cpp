@@ -142,7 +142,7 @@ RetCode AmbianceContext::setAmbianceProfile(int profile) {
 }
 
 int AmbianceContext::getAmbianceProfile() {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     int ret = -1;
     pal_awx_param_t pal_param;
@@ -173,12 +173,12 @@ int AmbianceContext::getAmbianceProfile() {
     }
 
     mAsyncTransationStatus =  params.status;
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return params.value[0];
 }
 RetCode AmbianceContext::setParameter(const std::vector<uint8_t>& specific) {
-    LOG(DEBUG) << __func__ << " Entry";
+    LOG(VERBOSE) << __func__ << " Entry";
     std::lock_guard lg(mMutex);
 
     auto reader = EffectParamReader(*(effect_param_t*)specific.data());
@@ -229,7 +229,7 @@ RetCode AmbianceContext::setParameter(const std::vector<uint8_t>& specific) {
         LOG(ERROR) << __func__ << " unknown parameter requested=" << static_cast<int>(paramId);
         return RetCode::ERROR_ILLEGAL_PARAMETER;
     }
-    LOG(DEBUG) << __func__ << " Exit";
+    LOG(VERBOSE) << __func__ << " Exit";
     return RetCode::SUCCESS;
 }
 
@@ -299,7 +299,7 @@ std::vector<uint8_t> AmbianceContext::getParameter(std::vector<uint8_t> id) {
 
 RetCode AmbianceContext::setOutputDevice(
         const std::vector<aidl::android::media::audio::common::AudioDeviceDescription>& device) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     std::lock_guard lg(mMutex);
     mOutputDevice = device;
@@ -310,13 +310,13 @@ RetCode AmbianceContext::setOutputDevice(
         mTempDisabled = true;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return RetCode::SUCCESS;
 }
 
 int AmbianceContext::updatePalParameters(struct AmbianceParams *params) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     pal_awx_param_t *pal_param = (pal_awx_param_t *)malloc(sizeof(pal_awx_param_t));
 
@@ -349,7 +349,7 @@ int AmbianceContext::updatePalParameters(struct AmbianceParams *params) {
         free(pal_param);
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return 0;
 }

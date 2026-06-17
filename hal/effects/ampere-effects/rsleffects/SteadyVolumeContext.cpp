@@ -130,7 +130,7 @@ RetCode SteadyVolumeContext::setSteadyVolume(int value) {
 RetCode SteadyVolumeContext::setParameter(const std::vector<uint8_t>& specific)
 {
     std::lock_guard lg(mMutex);
-    LOG(DEBUG) << __func__ << ": SteadyVolume Enter";
+    LOG(VERBOSE) << __func__ << ": SteadyVolume Enter";
     auto reader = EffectParamReader(*(effect_param_t*)specific.data());
 
     uint32_t type;
@@ -143,7 +143,7 @@ RetCode SteadyVolumeContext::setParameter(const std::vector<uint8_t>& specific)
     if (setSteadyVolume(type) != RetCode::SUCCESS) {
         LOG(ERROR) << __func__ << " setSteadyVolume Failed " ;
     }
-    LOG(DEBUG) << __func__ << ":  SteadyVolume Exit";
+    LOG(VERBOSE) << __func__ << ":  SteadyVolume Exit";
 
 return RetCode::SUCCESS;
 }
@@ -152,7 +152,7 @@ std::vector<uint8_t> SteadyVolumeContext::getParameter(std::vector<uint8_t> id)
 {
     std::lock_guard lg(mMutex);
     int32_t steadyvolume_switch;
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
     auto reader = EffectParamReader(*(effect_param_t*)id.data());
     auto paramWriter = EffectParamWriter(*(effect_param_t*)id.data());
 
@@ -186,13 +186,13 @@ std::vector<uint8_t> SteadyVolumeContext::getParameter(std::vector<uint8_t> id)
     size_t len = paramWriter.getTotalSize();
     replyExt.bytes.resize(len);
     std::memcpy(replyExt.bytes.data(), (void *) &paramWriter.getEffectParam(), len);
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return replyExt.bytes;
 }
 
 RetCode SteadyVolumeContext::setOutputDevice(
         const std::vector<aidl::android::media::audio::common::AudioDeviceDescription>& device) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     std::lock_guard lg(mMutex);
     mOutputDevice = device;
@@ -203,13 +203,13 @@ RetCode SteadyVolumeContext::setOutputDevice(
         mTempDisabled = true;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return RetCode::SUCCESS;
 }
 
 int SteadyVolumeContext::getSteadyVolume(){
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     int ret =-1;
     pal_awx_param_t pal_param;
@@ -239,13 +239,13 @@ int SteadyVolumeContext::getSteadyVolume(){
         LOG(DEBUG) << __func__ << "Parameter fetched successfully! ret: " << params.value;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return params.value;
 }
 
 int SteadyVolumeContext::updatePalParameters(struct param_type2_t *params) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     pal_awx_param_t *pal_param = (pal_awx_param_t *)malloc(sizeof(pal_awx_param_t));
 
@@ -269,7 +269,7 @@ int SteadyVolumeContext::updatePalParameters(struct param_type2_t *params) {
         PalParamDelegator::AWX_set_param(pal_param, type);
         LOG(DEBUG) << "PAL handle is NULL " << __func__;
     }
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     if (pal_param) {
         free(pal_param);

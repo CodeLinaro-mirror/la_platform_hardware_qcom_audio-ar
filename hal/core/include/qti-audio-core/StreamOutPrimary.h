@@ -181,6 +181,12 @@ class StreamOutPrimary : public StreamOut, public StreamCommonImpl, public Platf
     AudioExtension& mAudExt{AudioExtension::getInstance()};
     int64_t GetSourceLatency();
 
+    // Cached per-stream-session values — computed once in configure(), invalidated in shutdown_I().
+    // Avoids redundant PAL IPC (GetRenderLatency) and system-property reads (getBufferConfig)
+    // on every write() call.
+    int64_t mCachedDspLatencyUs{-1};
+    struct BufferConfig mCachedBufferConfig{};
+
   private:
     std::string mLogPrefix = "";
     bool isHwVolumeSupported();

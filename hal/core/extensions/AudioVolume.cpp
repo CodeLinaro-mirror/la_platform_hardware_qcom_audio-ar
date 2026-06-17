@@ -109,7 +109,7 @@ void AudioVolume::parseVolumeProfile()
 
 
 AudioVolume::AudioVolume() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     parseVolumeProfile();
     for (const auto& pair : mMutableVolumeCurve) {
         LOG(DEBUG)  << "Key: " << pair.first << ", Value: " << pair.second << std::endl;
@@ -119,14 +119,14 @@ AudioVolume::AudioVolume() {
     }
 
 
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 AudioVolume::~AudioVolume() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     mMutableVolumeCurve.clear();
     mUnmutableVolumeCurve.clear();
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 std::map<int32_t, int32_t>& AudioVolume::getVolumeCurve(int index)

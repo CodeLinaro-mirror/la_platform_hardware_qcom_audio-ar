@@ -107,7 +107,7 @@ static struct hfp_loopback_module hfpmod = {
 
 #define HFP_16_BIT_FORMAT 16
 #define HFP_16_BIT_FORMAT_BYTES 2
-#define HFP_BUFFER_COUNT 4
+#define HFP_BUFFER_COUNT 8
 
 int scd_file_path_index_dl = INVALID_PATH;
 int scd_file_path_index_ul = INVALID_PATH;

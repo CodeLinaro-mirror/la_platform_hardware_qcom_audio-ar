@@ -526,9 +526,9 @@ void StreamOutPrimary::resume() {
     * It is based on estimated DSP latency per use case, rather than exact.
     */
 
-    dsp_frames = GetRenderLatency(getAddress()) * (getStreamContext().getSampleRate()) / 1000000LL;
+    dsp_frames = mCachedDspLatencyUs * (getStreamContext().getSampleRate()) / 1000000LL;
     mBytesWritten += bytesWritten;
-    struct BufferConfig BufferConfig_ = getBufferConfig();
+    struct BufferConfig BufferConfig_ = mCachedBufferConfig;
     written_frames = mBytesWritten / mFrameSizeBytes;
     kernel_buffer_size = BufferConfig_.bufferSize * BufferConfig_.bufferCount;
     kernel_frames = kernel_buffer_size / mFrameSizeBytes;
@@ -1465,6 +1465,8 @@ void StreamOutPrimary::configure() {
             std::chrono::duration_cast<FloatMillis>(palStartApiEndTime - palStartApiStartTime)
                     .count();
     const float timeTaken = std::chrono::duration_cast<FloatMillis>(endTime - startTime).count();
+    mCachedDspLatencyUs = GetRenderLatency(getAddress());
+    mCachedBufferConfig = getBufferConfig();
     LOG(INFO) << __func__ << mLogPrefix << ": completed in " << timeTaken
               << " ms [pal_stream_open: " << palStreamOpenTimeTaken
               << ", ms pal_stream_start: " << palStreamStartTimeTaken << " ms]";
@@ -1472,7 +1474,6 @@ void StreamOutPrimary::configure() {
 
 std::string StreamOutPrimary::getAddress()const
 {
-    LOG(DEBUG) << __func__ << "busAddr: " << busAddr;
     return busAddr;
 }
 
@@ -1563,6 +1564,8 @@ void StreamOutPrimary::shutdown_I() {
 
     mIsPaused = false;
     mPalHandle = nullptr;
+    mCachedDspLatencyUs = -1;
+    mCachedBufferConfig = {};
     mPalHandleMutex.unlock();
     mHapticsPalHandle = nullptr;
     LOG(VERBOSE) << __func__ << mLogPrefix;

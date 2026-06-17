@@ -109,6 +109,10 @@ class StreamInPrimary : public StreamIn, public StreamCommonImpl {
     struct timespec readAt;
     std::mutex mPalHandleMutex;   /* mutex for palhandle */
 
+    // Cached per-stream-session value — computed once in configure(), invalidated in shutdown_I().
+    // Avoids repeated getFrameCount() computation on every read() call.
+    struct BufferConfig mCachedBufferConfig{};
+
   private:
     ::android::status_t onReadError(const size_t sleepFrameCount);
     struct BufferConfig getBufferConfig();

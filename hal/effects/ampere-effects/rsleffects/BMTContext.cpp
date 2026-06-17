@@ -115,7 +115,7 @@ RetCode BMTContext::stop() {
 
 RetCode BMTContext::setOutputDevice(
         const std::vector<aidl::android::media::audio::common::AudioDeviceDescription>& device) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     std::lock_guard lg(mMutex);
     mOutputDevice = device;
@@ -126,7 +126,7 @@ RetCode BMTContext::setOutputDevice(
         mTempDisabled = true;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return RetCode::SUCCESS;
 }
 
@@ -174,7 +174,7 @@ RetCode BMTContext::setBMTBandLevels(
 }
 
 std::vector<Equalizer::BandLevel> BMTContext::getBMTBandLevels() const {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     std::vector<Equalizer::BandLevel> bandLevels;
     LOG(DEBUG) << "BandLevel " << mMaxBandLevel;
@@ -186,7 +186,7 @@ std::vector<Equalizer::BandLevel> BMTContext::getBMTBandLevels() const {
                 Equalizer::BandLevel{static_cast<int32_t>(i), levelMb * BMT_FACTOR});
     }
 
-    LOG(DEBUG) << " Exit " <<  __func__;
+    LOG(VERBOSE) << " Exit " <<  __func__;
 
     return bandLevels;
 }
@@ -235,13 +235,13 @@ int BMTContext::getValueFromPalParam(uint32_t cmd) const {
         LOG(DEBUG) << __func__ << "Parameter fetched successfully! ret: " << params.value << "For Effect " <<std::to_string(cmd);
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return params.value;
 }
 
 int BMTContext::updatePalParameters(uint32_t cmd, struct param_type2_t *params) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     pal_awx_param_t *pal_param = (pal_awx_param_t *)malloc(sizeof(pal_awx_param_t));
 
@@ -277,7 +277,7 @@ int BMTContext::updatePalParameters(uint32_t cmd, struct param_type2_t *params) 
         PalParamDelegator::AWX_set_param(pal_param, type);
         LOG(DEBUG) << "PAL handle is NULL " << __func__;
     }
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 
     return 0;
 }

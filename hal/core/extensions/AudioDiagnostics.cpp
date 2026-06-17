@@ -419,7 +419,7 @@ void AudioDiagnosticsInit()  {
 void AudioFailureDetectCallback::onPropertyEvent(
     const std::vector<std::unique_ptr<
             android::frameworks::automotive::vhal::IHalPropValue>>& values) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     for(const auto& value : values) {
         int32_t propId = value->getPropId();
         int32_t areadId = value->getAreaId();
@@ -460,7 +460,7 @@ void AudioFailureDetectCallback::onPropertyEvent(
 void SpeakerGroupAvailCallback::onPropertyEvent(
     const std::vector<std::unique_ptr<
             android::frameworks::automotive::vhal::IHalPropValue>>& values) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     for(const auto& value : values) {
         int32_t propId = value->getPropId();
         int32_t areadId = value->getAreaId();
@@ -503,7 +503,7 @@ void SpeakerGroupAvailCallback::onPropertyEvent(
 void AudioVhalAvailibilityCallback::onPropertyEvent(
     const std::vector<std::unique_ptr<
             android::frameworks::automotive::vhal::IHalPropValue>>& values) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     for(const auto& value : values) {
         int32_t propId = value->getPropId();
         int32_t areadId = value->getAreaId();

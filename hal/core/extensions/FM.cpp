@@ -124,7 +124,7 @@ int32_t fm_set_volume(float value, bool persist = false) {
     if (ret) LOG(ERROR) << __func__ << " set volume failed: " << ret;
 
     free(pal_volume);
-    LOG(DEBUG) << __func__ << " exit";
+    LOG(VERBOSE) << __func__ << " exit";
     return ret;
 }
 
@@ -136,7 +136,7 @@ int32_t fm_start(int device_id) {
     struct pal_device pal_devs[num_pal_devs];
     pal_device_id_t pal_device_id = PAL_DEVICE_OUT_SPEAKER;
 
-    LOG(DEBUG) << __func__ << " Enter";
+    LOG(VERBOSE) << __func__ << " Enter";
 
     if (device_id == 2) // AUDIO_DEVICE_OUT_SPEAKER)
         pal_device_id = PAL_DEVICE_OUT_SPEAKER;
@@ -192,12 +192,12 @@ int32_t fm_start(int device_id) {
 
     fm.running = true;
     fm_set_volume(fm.volume, true);
-    LOG(DEBUG) << __func__ << " Exit";
+    LOG(VERBOSE) << __func__ << " Exit";
     return ret;
 }
 
 int32_t fm_stop() {
-    LOG(DEBUG) << __func__ << " enter";
+    LOG(VERBOSE) << __func__ << " enter";
 
     if (!fm.running) {
         LOG(ERROR) << __func__ << " FM not in running state...";
@@ -210,14 +210,14 @@ int32_t fm_stop() {
     }
     fm.stream_handle = NULL;
     fm.running = false;
-    LOG(DEBUG) << __func__ << " Exit";
+    LOG(VERBOSE) << __func__ << " Exit";
     return 0;
 }
 
 bool fm_get_running_status() {
-    LOG(DEBUG) << __func__ << " enter";
+    LOG(VERBOSE) << __func__ << " enter";
     return fm.running;
-    LOG(DEBUG) << __func__ << " Exit";
+    LOG(VERBOSE) << __func__ << " Exit";
 }
 
 void fm_set_parameters(struct str_parms *parms) {

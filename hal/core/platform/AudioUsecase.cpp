@@ -455,7 +455,7 @@ static size_t get_kperiod_size(uint32_t sample_rate) {
 
 size_t LowLatencyPlayback::getFrameCount(const AudioPortConfig& mixPortConfig) {
     ssize_t kPeriodSize = get_kperiod_size(mixPortConfig.sampleRate.value().value);
-    LOG(DEBUG) << "Period Size" << kPeriodSize;
+    LOG(VERBOSE) << "Period Size" << kPeriodSize;
     return kPeriodSize;
 }
 
@@ -1165,7 +1165,7 @@ static size_t get_sampleRate_period_size_tx(uint32_t sample_rate)
 size_t FastRecord::getFrameCount(const AudioPortConfig& mixPortConfig) {
 
     size_t kPeriodSize = get_sampleRate_period_size_tx(mixPortConfig.sampleRate.value().value);
-    LOG(DEBUG) << __func__ << "Period Szie: " << kPeriodSize;
+    LOG(VERBOSE) << __func__ << "Period Szie: " << kPeriodSize;
     size_t frameSize =
             getFrameSizeInBytes(mixPortConfig.format.value(), mixPortConfig.channelMask.value());
     size_t size = kPeriodSize * frameSize;

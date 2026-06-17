@@ -249,7 +249,7 @@ int FocusHandler::abandonFocus(int64_t focusId) {
 }
 
 float getAttenuationTarget(){
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     ::qti::audio::oem::config::AudioConfigType req = AUDIO_CONFIG_ATTENUATION_TARGET ;
     ::qti::audio::oem::config::AudioConfigData configData;
     ::qti::audio::oem::config::AudioConfigManager::getInstance().getAudioConfigValue(req,&configData);
@@ -264,7 +264,7 @@ struct vhal_data* Vhal_Data::vhal_data = nullptr;
 // Helper to subscribe to VHal notifications
 bool subscribeToVHal(ISubscriptionClient* client, int32_t paramId){
     // VehicleProperty propertyId) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
 
     // Register for vehicle state change callbacks we care about
     std::vector<aidl::android::hardware::automotive::vehicle::SubscribeOptions> options = {
@@ -450,7 +450,7 @@ ndk::ScopedAStatus subscribeVhalProp() {
 }
 
 void AudioVHALListener::onPropertyEvent(const std::vector<std::unique_ptr<IHalPropValue>>& values) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     if (values.empty()) {
         LOG(ERROR) << __func__ << ": Received empty property values vector";
         return;
@@ -586,11 +586,11 @@ void AudioVHALListener::onPropertyEvent(const std::vector<std::unique_ptr<IHalPr
         }
     }
 exit:
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 extern "C" __attribute__((visibility("default"))) void handler_radioMute(int32_t radio_mute_byAAM_value){
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
 
     qti::audio::core::FocusSession focusSessionInfo;
     qti::audio::core::FocusInfo focusInfo;
@@ -637,13 +637,13 @@ extern "C" __attribute__((visibility("default"))) void handler_radioMute(int32_t
         focusSessionInfo.FocusId = 0;
     }
 exit:
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 #ifdef ENABLE_QCOM_VHAL_NIGHTMODE
 extern "C" __attribute__((visibility("default"))) void handler_vhal(){
 
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     struct vhal_data* vhal_data = Vhal_Data::vhal_get_params();
     qti::audio::core::FocusSession focusSessionInfo;
     qti::audio::core::FocusInfo focusInfo;
@@ -832,7 +832,7 @@ extern "C" __attribute__((visibility("default")))int priority_deinit(void) {
 
 extern "C" __attribute__((visibility("default")))int priority_init(void)
 {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     // Construct our async helper object
     std::shared_ptr<AudioVHALListener> pAudioListener = std::make_shared<AudioVHALListener>();
 #ifdef ENABLE_QCOM_VHAL_NIGHTMODE

@@ -43,18 +43,18 @@ std::mutex AudioCalibManager::mCacheMutex;
 
 
 AudioCalibManager::AudioCalibManager() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     if (sgAudioCalibInitialized == false) {
         Init();
         sgAudioCalibInitialized = true;
     }
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 AudioCalibManager::~AudioCalibManager() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     sgAudioCalibInitialized = false;
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 std::string AudioCalibManager::getAudioCalibPath(std::string stringId)
@@ -154,7 +154,7 @@ void AudioCalibManager::value(void *userData, const char *val, int len) {
 
 
 bool AudioCalibManager::readDefaultXMLConfig() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     XML_Parser parser = XML_ParserCreate(NULL);
 
     XML_SetElementHandler(parser, start, end);
@@ -184,12 +184,12 @@ bool AudioCalibManager::readDefaultXMLConfig() {
     buffer.clear();
     file.close();
     XML_ParserFree(parser);
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
     return true;
 }
 
 void AudioCalibManager::Init() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     if (readDefaultXMLConfig() == false) {
         LOG(ERROR) << __func__ <<"Reading XML failed"<<std::endl;
     }
@@ -202,7 +202,7 @@ void AudioCalibManager::Init() {
         LOG(WARNING) << __func__ << " Some calibration paths could not be loaded from ConfigHub";
     }
 
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 void AudioCalibManager::printXMLData() {
@@ -212,7 +212,7 @@ void AudioCalibManager::printXMLData() {
 }
 
 bool AudioCalibManager::preloadAllCalibrationPaths() {
-    LOG(DEBUG) << __func__ << " Entry";
+    LOG(VERBOSE) << __func__ << " Entry";
     bool success = true;
 
 #ifdef ENABLE_CONFIGHUB

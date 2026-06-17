@@ -13,7 +13,7 @@ pal_stream_type_t oemStreamType = PAL_STREAM_INVALID;
 namespace aidl::qti::awx  {
 // AWX set param for vendorExtension audio effect
 void PalParamDelegator::AWX_set_param(pal_awx_param_t* param, effect_type effect) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     if (param == NULL){
         LOG(ERROR) << __func__ <<" Param is null ";
@@ -83,12 +83,12 @@ cleanup:
         LOG(INFO) << __func__ << " Set parameter successfully";
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 }
 
 // AWX set param for vendorExtension audio effect
 void PalParamDelegator::AWX_set_param(pal_awx_param_t* param, effect_type effect, bool overrideStreamType) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
     bool otherBus = false;
     pal_stream_type_t streamType = PAL_STREAM_INVALID;
 
@@ -170,14 +170,14 @@ cleanup:
         LOG(INFO) << __func__ << " Set parameter successfully";
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 }
 
 
 
 // AWX get param for vendorExtension audio effect
 int PalParamDelegator::AWX_get_param(pal_awx_param_t* param, effect_type effect) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     if (param == NULL){
         LOG(ERROR) << __func__ <<" Param is null ";
@@ -237,11 +237,11 @@ cleanup:
     effect_payload = nullptr;
     customPayload = nullptr;
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return status;
 }
 void PalParamDelegator::AWX_set_param_handle(pal_stream_handle_t *handle, pal_awx_param_t* param, effect_type effect) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     if (param == NULL){
         LOG(ERROR) << __func__ <<" Param is null ";
@@ -303,11 +303,11 @@ cleanup:
         LOG(INFO) << __func__ << " Set parameter successfully";
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
 }
 // AWX get param for vendorExtension audio effect
 int PalParamDelegator::AWX_get_param_handle(pal_stream_handle_t *handle,pal_awx_param_t* param, effect_type effect) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     if (param == NULL){
         LOG(ERROR) << __func__ <<" Param is null ";
@@ -366,14 +366,14 @@ cleanup:
     effect_payload = nullptr;
     customPayload = nullptr;
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return status;
 }
 
 void PalParamDelegator::createPayload(uint8_t* payloadInfo,  pal_param_payload** pal_payload,
                        effect_pal_payload_t** effect_payload, pal_effect_custom_payload_t** customPayload,
                        uint32_t param_id, uint32_t pal_param_size) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     if (!payloadInfo) {
         LOG(ERROR) << "Bad Parameter";
@@ -394,13 +394,13 @@ void PalParamDelegator::createPayload(uint8_t* payloadInfo,  pal_param_payload**
 
     (*customPayload)->paramId = param_id;
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return;
 }
 
 int PalParamDelegator::handleEffectASYNC(int status, pal_param_payload* pal_payload, uint32_t payload_size,
                     pal_device_id_t aud_source_effect_device, pal_effect_custom_payload_t* customPayload) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
     LOG(DEBUG) << __func__ << " oemStreamType: " << oemStreamType;
 
     if (status == -1) {
@@ -421,7 +421,7 @@ int PalParamDelegator::handleEffectASYNC(int status, pal_param_payload* pal_payl
                 status = -ENOMEM;
             }
     }
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return status;
 }
 }

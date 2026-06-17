@@ -348,7 +348,7 @@ void StreamInPrimaryOEM::shutdown() {
         mBytesRead += bytesRead;
         LOG(VERBOSE) << "mBytes read: " << mBytesRead;
         read_frames = mBytesRead / mFrameSizeBytes;
-        struct BufferConfig BufferConfig_ = getBufferConfigOEM();
+        struct BufferConfig BufferConfig_ = mCachedBufferConfig;
         kernel_buffer_size = BufferConfig_.bufferSize * BufferConfig_.bufferCount;
         kernel_frames = kernel_buffer_size / mFrameSizeBytes;
         signed_frames = read_frames + kernel_frames;
@@ -585,6 +585,7 @@ skip_ecnr_configuration :
                   << " ms [pal_stream_open: " << palStreamOpenTimeTaken
                   << ", ms pal_stream_start: " << palStreamStartTimeTaken << " ms]";
 
+        mCachedBufferConfig = getBufferConfigOEM();
 
         LOG(DEBUG) << __func__ << mLogPrefixOEM << " : stream is configured";
 

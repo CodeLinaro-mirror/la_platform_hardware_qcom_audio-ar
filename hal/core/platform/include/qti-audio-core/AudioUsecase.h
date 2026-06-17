@@ -239,7 +239,8 @@ class LowLatencyPlayback : public UsecaseConfig<LowLatencyPlayback> {
 
 class MediaPlayback : public UsecaseConfig<MediaPlayback> {
   public:
-    constexpr static size_t kPeriodCount = 2;
+    // Need to recheck period count
+    constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 29;
     constexpr static size_t kPeriodDurationMs = 40;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;
@@ -252,7 +253,7 @@ class MediaPlayback : public UsecaseConfig<MediaPlayback> {
 
 class NavGuidancePlayback : public UsecaseConfig<NavGuidancePlayback> {
   public:
-    constexpr static size_t kPeriodCount = 2;
+    constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 13;
     constexpr static size_t kPeriodDurationMs = 4;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;
@@ -266,7 +267,7 @@ class NavGuidancePlayback : public UsecaseConfig<NavGuidancePlayback> {
 
 class PhonePlayback : public UsecaseConfig<PhonePlayback> {
   public:
-    constexpr static size_t kPeriodCount = 2;
+    constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 13;
     constexpr static size_t kPeriodDurationMs = 4;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;
@@ -280,7 +281,7 @@ class PhonePlayback : public UsecaseConfig<PhonePlayback> {
 
 class AlertPlayback : public UsecaseConfig<AlertPlayback> {
   public:
-    constexpr static size_t kPeriodCount = 2;
+    constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 13;
     constexpr static size_t kPeriodDurationMs = 4;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;
@@ -294,7 +295,7 @@ class AlertPlayback : public UsecaseConfig<AlertPlayback> {
 
 class NavGuidance2Playback : public UsecaseConfig<NavGuidance2Playback> {
   public:
-    constexpr static size_t kPeriodCount = 2;
+    constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 13;
     constexpr static size_t kPeriodDurationMs = 4;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;
@@ -307,7 +308,7 @@ class NavGuidance2Playback : public UsecaseConfig<NavGuidance2Playback> {
 };
 class SysNotificationPlayback : public UsecaseConfig<SysNotificationPlayback> {
   public:
-    constexpr static size_t kPeriodCount = 2;
+    constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 13;
     constexpr static size_t kPeriodDurationMs = 4;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;

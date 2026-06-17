@@ -262,7 +262,7 @@ void AudioVehicleListener::onPropertyEvent(const std::vector<std::unique_ptr<IHa
     }
 
 exit:
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 void  set_spatilisation(struct str_parms *parms)
 {
@@ -332,7 +332,7 @@ exit:
         free(pal_param);
     }
 
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 
@@ -377,7 +377,7 @@ void set_powerpolicy(struct str_parms *parms)
 }
 
 int find_source_type(struct str_parms *parms) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     int ret = 0;
     int source_type = -1;
     char value[256];
@@ -401,7 +401,7 @@ int find_source_type(struct str_parms *parms) {
 }
 
 void update_audiosourcedata(struct pal_awx_source_data *source_data) {
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
     aidl::qti::awx::pal_awx_param_t *pal_param = (aidl::qti::awx::pal_awx_param_t *)malloc(sizeof(aidl::qti::awx::pal_awx_param_t));
     if (pal_param != NULL && source_data != NULL) {
         pal_param->param_id = EQ_MODE_PARAM_ID;
@@ -420,7 +420,7 @@ void update_audiosourcedata(struct pal_awx_source_data *source_data) {
     }
 
 exit:
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 int set_oem_audio_source_params(struct str_parms *parms) {
@@ -443,7 +443,7 @@ int set_oem_audio_source_params(struct str_parms *parms) {
 }
 int set_vehicle_speed(int32_t val)
 {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     struct param_type2_t speed_data;
     memset(&speed_data, 0, sizeof(struct param_type2_t));
     speed_data.value = val;
@@ -463,7 +463,7 @@ int set_vehicle_speed(int32_t val)
     return EXIT_SUCCESS;
 }
 int set_fan_speed(int32_t val) {
-    LOG(DEBUG) << __func__ << ": Enter " ;
+    LOG(VERBOSE) << __func__ << ": Enter " ;
     struct param_type2_t speed_data;
     memset(&speed_data, 0, sizeof(struct param_type2_t));
     speed_data.value = val;
@@ -479,7 +479,7 @@ int set_fan_speed(int32_t val) {
 }
 
 void update_fan_speed_pal_param(param_type2_t *params) {
-    LOG(DEBUG) << ": Enter " << __func__;
+    LOG(VERBOSE) << ": Enter " << __func__;
 
     aidl::qti::awx::pal_awx_param_t *pal_param = (aidl::qti::awx::pal_awx_param_t *)malloc(sizeof(aidl::qti::awx::pal_awx_param_t));
 
@@ -519,7 +519,7 @@ exit:
         free(pal_param);
     }
 
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 void update_vehicle_speed_pal_param(param_type2_t *params) {
@@ -562,7 +562,7 @@ exit:
         free(pal_param);
     }
 
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 int convertFloatToInt(float value) {
@@ -588,7 +588,7 @@ void  set_type2_param(int paramID, int ParamValue)
     aidl::qti::awx::pal_awx_param_t *pal_param = (aidl::qti::awx::pal_awx_param_t *)malloc(sizeof(aidl::qti::awx::pal_awx_param_t));
     struct param_type2_t type2params;
 
-    LOG(DEBUG) << "Enter " << __func__;
+    LOG(VERBOSE) << "Enter " << __func__;
 
     if (pal_param != NULL) {
         pal_param->param_id = paramID;
@@ -608,7 +608,7 @@ exit:
         free(pal_param);
     }
 
-    LOG(DEBUG) << __func__ << ": Exit ";
+    LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
 
@@ -711,7 +711,7 @@ int oem_pal_param_update(const std::string& id) {
         LOG(DEBUG) << __func__ << ": Parameter fetched successfully! get_param return val: " << params.value;
     }
 
-    LOG(DEBUG) << "Exit " << __func__;
+    LOG(VERBOSE) << "Exit " << __func__;
     return params.value;
 }
 
@@ -807,7 +807,7 @@ extern "C" __attribute__((visibility("default")))void oem_set_parameters(struct 
         }
 
 exit:
-    LOG(DEBUG) << __func__ << ": Exit";
+    LOG(VERBOSE) << __func__ << ": Exit";
 }
 
 extern "C" __attribute__((visibility("default")))int oem_get_parameters(const std::string& id){
@@ -821,7 +821,7 @@ extern "C" __attribute__((visibility("default")))int oem_get_parameters(const st
     } else {
         LOG(DEBUG) << "oem_pal_param_update get val: " << status;
     }
-    LOG(DEBUG) << __func__ << ": Exit";
+    LOG(VERBOSE) << __func__ << ": Exit";
     return status;
 }
 

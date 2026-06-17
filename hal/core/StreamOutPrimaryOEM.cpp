@@ -313,9 +313,9 @@ skip_write :
         * It is based on estimated DSP latency per use case, rather than exact.
         */
 
-        dsp_frames = StreamOutPrimary::GetRenderLatency(getAddress()) * (getStreamContext().getSampleRate()) / 1000000LL;
+        dsp_frames = mCachedDspLatencyUs * (getStreamContext().getSampleRate()) / 1000000LL;
         mBytesWritten += bytesWritten;
-        struct BufferConfig BufferConfig_ = getBufferConfigOEM();
+        struct BufferConfig BufferConfig_ = mCachedBufferConfig;
         written_frames = mBytesWritten / mFrameSizeBytes;
         kernel_buffer_size = BufferConfig_.bufferSize * BufferConfig_.bufferCount;
         kernel_frames = kernel_buffer_size / mFrameSizeBytes;
@@ -548,6 +548,9 @@ skip_ecnr_configuration :
         LOG(INFO) << __func__ << mLogPrefixOEM << ": completed in " << timeTaken
               << " ms [pal_stream_open: " << palStreamOpenTimeTaken
               << ", ms pal_stream_start: " << palStreamStartTimeTaken << " ms]";
+
+        mCachedDspLatencyUs = GetRenderLatency(getAddress());
+        mCachedBufferConfig = getBufferConfigOEM();
 
 #ifdef PCM_DUMP_HAL_ENABLE
         if (property_get_bool("vendor.audio.feature.pcm_dump.out", false)) {

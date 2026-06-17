@@ -57,7 +57,7 @@ extern "C" binder_exception_t createEffect(
         LOG(ERROR) << __func__ << " invalid input parameter!";
         return EX_ILLEGAL_ARGUMENT;
     }
-    LOG(DEBUG) << "Exit " <<__func__;
+    LOG(VERBOSE) << "Exit " <<__func__;
 }
 
 extern "C" void startEffect(int ioHandle, uint64_t* palHandle) {
@@ -97,7 +97,7 @@ extern "C" binder_exception_t queryEffect(
 
 namespace aidl::ampere::effects {
     RslAidl::RslAidl(const AudioUuid& uuid) {
-        LOG(DEBUG) << "Enter " << __func__ << " uuid: " << aidl::qti::effects::toString(uuid);
+        LOG(VERBOSE) << "Enter " << __func__ << " uuid: " << aidl::qti::effects::toString(uuid);
         if (uuid == kAmbianceUUID) {
             mType = RslEffectType::AMBIANCE;
             mDescriptor = &kAmbianceDescriptor;
@@ -130,7 +130,7 @@ namespace aidl::ampere::effects {
 
     ndk::ScopedAStatus RslAidl::getDescriptor(
             aidl::android::hardware::audio::effect::Descriptor* _aidl_return) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         RETURN_IF(!_aidl_return, EX_ILLEGAL_ARGUMENT, "Parameter:nullptr");
         LOG(INFO) <<" getDescriptor  "<< _aidl_return->toString();
         *_aidl_return = *mDescriptor;
@@ -138,7 +138,7 @@ namespace aidl::ampere::effects {
     }
 
     void RslAidl::stopEffectIfNeeded(const Parameter::Common& common) {
-        LOG(DEBUG) << "Enter " << __func__ ;
+        LOG(VERBOSE) << "Enter " << __func__ ;
         int ioHandle = common.ioHandle;
         int previousHandle = mContext->getIoHandle();
         if (ioHandle != previousHandle) {
@@ -149,7 +149,7 @@ namespace aidl::ampere::effects {
     }
 
     ndk::ScopedAStatus RslAidl::setParameterCommon(const Parameter& param) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         RETURN_IF(!mContext, EX_NULL_POINTER, "nullContext");
 
         const auto& tag = param.getTag();
@@ -163,12 +163,12 @@ namespace aidl::ampere::effects {
             // for rest of params use base class.
             return EffectImpl::setParameterCommon(param);
         }
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
         return ndk::ScopedAStatus::ok();
     }
 
     ndk::ScopedAStatus RslAidl::setParameterSpecific(const Parameter::Specific& specific) {
-        LOG(DEBUG) << "Enter " << __func__ << " specific " << specific.toString();
+        LOG(VERBOSE) << "Enter " << __func__ << " specific " << specific.toString();
         RETURN_IF(!mContext, EX_NULL_POINTER, "nullContext");
 
         auto tag = specific.getTag();
@@ -184,12 +184,12 @@ namespace aidl::ampere::effects {
                 return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT,
                                                                     "specificParamNotSupported");
         }
-        LOG(DEBUG) << "Exit " << __func__ ;
+        LOG(VERBOSE) << "Exit " << __func__ ;
     }
 
     ndk::ScopedAStatus RslAidl::getParameterSpecific(const Parameter::Id& id,
                                                            Parameter::Specific* specific) {
-        LOG(DEBUG) << "Enter " << __func__ << " tag: " << toString(id.getTag());
+        LOG(VERBOSE) << "Enter " << __func__ << " tag: " << toString(id.getTag());
         RETURN_IF(!specific, EX_NULL_POINTER, "nullPtr");
         auto tag = id.getTag();
 
@@ -205,12 +205,12 @@ namespace aidl::ampere::effects {
                 return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT,
                                                                     "wrongIdTag");
         }
-        LOG(DEBUG) << "Exit " << __func__ ;
+        LOG(VERBOSE) << "Exit " << __func__ ;
     }
 
     std::shared_ptr<EffectContext> RslAidl::createContext(const Parameter::Common& common,
                                                                 bool processData) {
-        LOG(DEBUG) << "Enter " << __func__ << " processData: " << processData;
+        LOG(VERBOSE) << "Enter " << __func__ << " processData: " << processData;
         if (mContext) {
             LOG(DEBUG) << __func__ << " context already exist";
         } else {
@@ -218,23 +218,23 @@ namespace aidl::ampere::effects {
             mContext =
                 GlobalRslSession::getGlobalSession().createSession(mType, common, processData);
         }
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
         return mContext;
     }
 
     RetCode RslAidl::releaseContext() {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         if (mContext) {
             GlobalRslSession::getGlobalSession().releaseSession(mType, mContext->getSessionId());
             mContext.reset();
         }
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
         return RetCode::SUCCESS;
     }
 
     ndk::ScopedAStatus RslAidl::commandImpl(
         aidl::android::hardware::audio::effect::CommandId command) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         RETURN_IF(!mContext, EX_NULL_POINTER, "nullContext");
         switch (command) {
             case aidl::android::hardware::audio::effect::CommandId::START:
@@ -251,13 +251,13 @@ namespace aidl::ampere::effects {
                 return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT,
                                                                     "commandIdNotSupported");
         }
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
         return ndk::ScopedAStatus::ok();
     }
 
     ndk::ScopedAStatus RslAidl::getParameterVendorEffect(const Parameter::Id& id,
                                                             Parameter::Specific* specific) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         auto& param = id.get<Parameter::Id::vendorEffectTag>();
         std::optional<DefaultExtension> queryExtension;
 
@@ -275,12 +275,12 @@ namespace aidl::ampere::effects {
         vendor_extension.extension.setParcelable(replyExtension);
         RETURN_IF(!specific, EX_NULL_POINTER, "nullPtr");
         specific->set<Parameter::Specific::vendorEffect>(vendor_extension);
-        LOG(DEBUG) << "Exit: " << __func__;
+        LOG(VERBOSE) << "Exit: " << __func__;
         return ndk::ScopedAStatus::ok();
     }
 
     ndk::ScopedAStatus RslAidl::setParameterVendorEffect(const Parameter::Specific& specific) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         uint32_t cmd;
         int32_t value;
         auto tag = specific.getTag();
@@ -301,7 +301,7 @@ namespace aidl::ampere::effects {
     }
 
     ndk::ScopedAStatus RslAidl::setParameterBMT(const Parameter::Specific& specific) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         auto& eq = specific.get<Parameter::Specific::equalizer>();
         auto eqTag = eq.getTag();
         switch (eqTag) {
@@ -321,12 +321,12 @@ namespace aidl::ampere::effects {
                return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT,
                                                                     "eqTagNotSupported");
         }
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
     }
 
     ndk::ScopedAStatus RslAidl::getParameterBMT(const Equalizer::Id& id,
                                                             Parameter::Specific* specific) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         RETURN_IF(id.getTag() != Equalizer::Id::commonTag, EX_ILLEGAL_ARGUMENT,
               "EqualizerTagNotSupported");
         RETURN_IF(!mContext, EX_NULL_POINTER, "nullContext");
@@ -381,12 +381,12 @@ namespace aidl::ampere::effects {
 
         specific->set<Parameter::Specific::equalizer>(eqParam);
 
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
         return ndk::ScopedAStatus::ok();
     }
 
     ndk::ScopedAStatus RslAidl::setParameterBassBoost(const Parameter::Specific& specific) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         auto& bb = specific.get<Parameter::Specific::bassBoost>();
         auto bbTag = bb.getTag();
         switch (bbTag) {
@@ -401,12 +401,12 @@ namespace aidl::ampere::effects {
                 return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT,
                                                                     "bbTagNotSupported");
         }
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
     }
 
     ndk::ScopedAStatus RslAidl::getParameterBassBoost(const BassBoost::Id& id,
                                                             Parameter::Specific* specific) {
-        LOG(DEBUG) << "Enter " << __func__;
+        LOG(VERBOSE) << "Enter " << __func__;
         RETURN_IF(id.getTag() != BassBoost::Id::commonTag, EX_ILLEGAL_ARGUMENT,
                      "BassBoostTagNotSupported");
         RETURN_IF(!mContext, EX_NULL_POINTER, "nullContext");
@@ -427,7 +427,7 @@ namespace aidl::ampere::effects {
 
         specific->set<Parameter::Specific::bassBoost>(bbParam);
 
-        LOG(DEBUG) << "Exit " << __func__;
+        LOG(VERBOSE) << "Exit " << __func__;
         return ndk::ScopedAStatus::ok();
     }
 

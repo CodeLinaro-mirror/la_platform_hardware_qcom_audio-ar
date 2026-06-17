@@ -54,25 +54,25 @@ AudioConfigData AudioConfigManager::sgLoadDefaultconfig[MAX_CONFIG] = {
 
 
 AudioConfigManager::AudioConfigManager() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     memset(&sgconfigElement, 0, sizeof(sgconfigElement));
     sgconfigType = AUDIO_CONFIG_MAX;
     if (sgAudioConfigInitialized == false) {
         configInit();
         sgAudioConfigInitialized = true;
     }
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 AudioConfigManager::~AudioConfigManager() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     sgAudioConfigInitialized = false;
     sgconfigDataMap.empty();
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 AudioConfigType AudioConfigManager::getTypeFromName(const char* configName) {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     AudioConfigType type = AUDIO_CONFIG_MAX;
     std::string keyName(configName);
 
@@ -82,7 +82,7 @@ AudioConfigType AudioConfigManager::getTypeFromName(const char* configName) {
             type = itr->second;
         }
     }
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
     return type;
 }
 
@@ -262,7 +262,7 @@ void AudioConfigManager::readConfigHUB()
 }
 
 bool AudioConfigManager::readDefaultXMLConfig() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     AudioXMLData user_data = {0};
     XML_Parser parser = XML_ParserCreate(NULL);
 
@@ -295,12 +295,12 @@ bool AudioConfigManager::readDefaultXMLConfig() {
 
     fclose(fh);
     XML_ParserFree(parser);
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
     return true;
 }
 
 void AudioConfigManager::configInit() {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     if (readDefaultXMLConfig() == false) {
         for (auto it = 0; it < MAX_CONFIG; it++) {
             AudioConfigType configType = getTypeFromName(sgLoadDefaultconfig[it].configName);
@@ -309,7 +309,7 @@ void AudioConfigManager::configInit() {
     }
     printXMLData();
     readConfigHUB();
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
 }
 
 void AudioConfigManager::printXMLData() {
@@ -319,7 +319,7 @@ void AudioConfigManager::printXMLData() {
 }
 
 int AudioConfigManager::getAudioConfigValue(AudioConfigType req, AudioConfigData* configType) {
-    LOG(DEBUG) << __func__ <<"Entry"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Entry"<<std::endl;
     int ret = -1;
 
     if ((configType != NULL) && (req < AUDIO_CONFIG_MAX)) {
@@ -343,7 +343,7 @@ int AudioConfigManager::getAudioConfigValue(AudioConfigType req, AudioConfigData
         LOG(DEBUG) << "Get Audio COnfig Failed for Req "<< std::endl;
         ret = -1;
     }
-    LOG(DEBUG) << __func__ <<"Exit"<<std::endl;
+    LOG(VERBOSE) << __func__ <<"Exit"<<std::endl;
     return ret;
 }
 
