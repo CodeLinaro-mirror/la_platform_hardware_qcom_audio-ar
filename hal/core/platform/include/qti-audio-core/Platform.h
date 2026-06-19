@@ -315,6 +315,7 @@ class Platform {
     constexpr static uint32_t kDefaultPCMBidWidth = 16;
     constexpr static pal_audio_fmt_t kDefaultPalPCMFormat = PAL_AUDIO_FMT_PCM_S16_LE;
     constexpr static int32_t kDefaultLatencyMs = 51;
+    std::unordered_map<Usecase, UsecaseOps> mUsecaseOpMap;
 
   private:
     std::vector<::aidl::android::media::audio::common::AudioDevice> mPrimaryPlaybackDevices{};
@@ -346,7 +347,6 @@ class Platform {
     /* HAC enablement*/
     bool mIsHACEnabled{false};
 
-    std::unordered_map<Usecase, UsecaseOps> mUsecaseOpMap;
     std::vector<::aidl::android::media::audio::common::MicrophoneInfo> mMicrophoneInfo;
     using PalDevToMicDynamicInfoMap = std::unordered_map<
             pal_device_id_t,

@@ -85,12 +85,6 @@ StreamInPrimary::StreamInPrimary(StreamContext&& context, const SinkMetadata& si
      *  update metadata, in AIDL its not present , so doing here.
      */
     updateMetadata(sinkMetadata);
-    if (property_get_bool("persist.vendor.audio.hw_ts_enable",false)) {
-        LOG(DEBUG) << "hw_ts_enable is true";
-        hw_ts_enable = true;
-    }
-    else
-        hw_ts_enable = false;
     std::ostringstream os;
     os << " : usecase: " << mTagName;
     os << " IoHandle:" << mMixPortConfig.ext.get<AudioPortExt::Tag::mix>().handle;
@@ -359,10 +353,6 @@ void StreamInPrimary::resume() {
     std::this_thread::sleep_for(std::chrono::milliseconds((sleepFrameCount * 1000) / sampleRate));
     return ::android::OK;
 }
-bool StreamInPrimary::get_hw_ts_enable() {
-    hw_ts_enable = property_get_bool("persist.vendor.audio.hw_ts_enable",false);
-    return hw_ts_enable;
-}
 int64_t StreamInPrimary::GetSourceLatency() {
     auto attr = mPlatform.getPalStreamAttributes(mMixPortConfig, true);
     switch (attr->type) {
@@ -493,13 +483,8 @@ int64_t StreamInPrimary::GetSourceLatency() {
     kernel_buffer_size = BufferConfig_.bufferSize * BufferConfig_.bufferCount;
     kernel_frames = kernel_buffer_size / mFrameSizeBytes;
     signed_frames = read_frames + kernel_frames;
-    if (hw_ts_enable) {
-        LOG(VERBOSE) << "signed frames " << signed_frames << " read frames " << read_frames <<
-        " kernel frames " << kernel_frames << " pal_stream_handle = " << mPalHandle << " timestamp = " << readAt.tv_nsec;
-    } else {
-        LOG(VERBOSE) << "signed frames " << signed_frames << " read frames " << read_frames <<
-        " kernel frames " << kernel_frames << " pal_stream_handle = " << mPalHandle << " timestamp = " << readAt.tv_nsec;
-    }
+    LOG(VERBOSE) << "signed frames " << signed_frames << " read frames " << read_frames <<
+    " kernel frames " << kernel_frames << " pal_stream_handle = " << mPalHandle << " timestamp = " << readAt.tv_nsec;
     return ::android::OK;
 }
 
@@ -540,35 +525,30 @@ void StreamInPrimary::shutdown() {
 #ifndef HARDWARE_TIMESTAMP
     reply->observable.timeNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec - (dsp_latency * 1000LL);
 #else
-    if (hw_ts_enable) {
+    const int64_t palReadAtNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec;
+    struct timespec ts {};
+    clock_gettime(CLOCK_MONOTONIC,&ts);
+    const int64_t monoNowNs = (static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
 
-        const int64_t palReadAtNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec;
-        struct timespec ts {};
-        clock_gettime(CLOCK_MONOTONIC,&ts);
-        const int64_t monoNowNs = (static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
-
-        if (palReadAtNs <= 0 || monoNowNs <= 0) {
-            reply->observable.frames = -1;
-            reply->observable.timeNs = -1;
-            return ::android::OK;
-        }
-
-        if (!mPalToMonoOffsetValid) {
-            mPalToMonoOffsetNs = monoNowNs - palReadAtNs;
-            mPalToMonoOffsetValid = true;
-        }
-
-        int64_t convertedReadAtNs = palReadAtNs + mPalToMonoOffsetNs;
-
-        if (convertedReadAtNs > monoNowNs) {
-            mPalToMonoOffsetNs -= convertedReadAtNs - monoNowNs;
-            convertedReadAtNs = monoNowNs;
-        }
-
-        reply->observable.timeNs = convertedReadAtNs;
-    } else {
-        reply->observable.timeNs = (readAt.tv_sec * 1000000000LL) + readAt.tv_nsec;
+    if (palReadAtNs <= 0 || monoNowNs <= 0) {
+        reply->observable.frames = -1;
+        reply->observable.timeNs = -1;
+        return ::android::OK;
     }
+
+    if (!mPalToMonoOffsetValid) {
+        mPalToMonoOffsetNs = monoNowNs - palReadAtNs;
+        mPalToMonoOffsetValid = true;
+    }
+
+    int64_t convertedReadAtNs = palReadAtNs + mPalToMonoOffsetNs;
+
+    if (convertedReadAtNs > monoNowNs) {
+        mPalToMonoOffsetNs -= convertedReadAtNs - monoNowNs;
+        convertedReadAtNs = monoNowNs;
+    }
+
+    reply->observable.timeNs = convertedReadAtNs;
 #endif
     return ::android::OK;
 }
@@ -796,6 +776,8 @@ void StreamInPrimary::configure() {
         LOG(DEBUG) << __func__ << mLogPrefix << ": connected device empty";
     }
     if (mTag == Usecase::PCM_RECORD) {
+        mPlatform.mUsecaseOpMap[Usecase::PCM_RECORD] = makeUsecaseOps<PcmRecord>();
+        mPlatform.mUsecaseOpMap[Usecase::FAST_RECORD] = makeUsecaseOps<FastRecord>();
         LOG(DEBUG) << __func__ << " : PCM_RECORD usecase" << "Bus Address: " << attr->bus_addr;
         if ((std::strcmp(attr->bus_addr, "BUS04_INPUT") == 0) || (std::strcmp(attr->bus_addr, "BUS09_INPUT_FRONT_PASSENGER") == 0) || (std::strcmp(attr->bus_addr, "BUS17_INPUT_REAR_SEAT") == 0)) {
             attr->type = PAL_STREAM_CAPTURE_BUS;

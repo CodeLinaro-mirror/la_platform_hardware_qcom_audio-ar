@@ -116,7 +116,6 @@ class StreamInPrimary : public StreamIn, public StreamCommonImpl {
     bool mAECEnabled = false;
     bool mNSEnabled = false;
     bool mEffectsApplied = true;
-    bool hw_ts_enable = false;
     std::string mLogPrefix = "";
 #ifdef HARDWARE_TIMESTAMP
     bool mPalToMonoOffsetValid = false;

@@ -63,8 +63,6 @@ StreamInPrimaryOEM::StreamInPrimaryOEM(StreamContext&& context, const SinkMetada
     mLogPrefixOEM = os.str();
     mScd_file_path_index_ul = INVALID_PATH;
 
-    hw_ts_enable = StreamInPrimary::get_hw_ts_enable();
-    LOG(DEBUG) << "hw_ts_enable is " << hw_ts_enable;
     readAt = {0};
     LOG(INFO) << __func__ << mLogPrefixOEM;
 }
@@ -354,13 +352,8 @@ void StreamInPrimaryOEM::shutdown() {
         kernel_buffer_size = BufferConfig_.bufferSize * BufferConfig_.bufferCount;
         kernel_frames = kernel_buffer_size / mFrameSizeBytes;
         signed_frames = read_frames + kernel_frames;
-        if (hw_ts_enable) {
-            LOG(VERBOSE) << "signed frames " << signed_frames << " read frames " << read_frames <<
-            " kernel frames " << kernel_frames << " pal_stream_handle = " << mPalHandle << " timestamp = " << readAt.tv_nsec;
-        } else {
-            LOG(VERBOSE) << "signed frames " << signed_frames << " read frames " << read_frames <<
-            " kernel frames " << kernel_frames << " pal_stream_handle = " << mPalHandle << " timestamp = " << readAt.tv_nsec;
-        }
+        LOG(VERBOSE) << "signed frames " << signed_frames << " read frames " << read_frames <<
+        " kernel frames " << kernel_frames << " pal_stream_handle = " << mPalHandle << " timestamp = " << readAt.tv_nsec;
     }
     return ::android::OK;
 }
