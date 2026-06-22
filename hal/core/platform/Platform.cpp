@@ -1628,6 +1628,10 @@ int Platform::palGlobalCallback(uint32_t event_id, uint32_t* event_data, uint64_
         case PAL_SND_CARD_STATE:
             platform->mSndCardStatus = static_cast<card_status_t>(*event_data);
             LOG(INFO) << __func__ << " card status changed to " << platform->mSndCardStatus;
+            if (platform->mPlatformGlobalCallback) {
+                const bool up = (platform->mSndCardStatus == CARD_STATUS_ONLINE);
+                platform->mPlatformGlobalCallback->onSoundCardChanged(up);
+            }
             break;
         case PAL_SOUND_DOSE_INFO:
             LOG(VERBOSE) << __func__ << "received Sound Dose event";

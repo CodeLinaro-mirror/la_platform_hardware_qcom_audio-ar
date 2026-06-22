@@ -17,6 +17,7 @@ struct PlatformGlobalCallback {
     virtual void onSoundDose(
             void* const eventData,
             const ::aidl::android::media::audio::common::AudioDevice& audioDevice) = 0;
+    virtual void onSoundCardChanged(const bool up) = 0;
 };
 
 }

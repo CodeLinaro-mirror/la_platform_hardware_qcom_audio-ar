@@ -168,6 +168,7 @@ class Module final : public ::aidl::android::hardware::audio::core::BnModule,
     // #################### start of overriding APIs from PlatformGlobalCallback ########
     void onSoundDose(void* const eventData,
                      const ::aidl::android::media::audio::common::AudioDevice&) final;
+    void onSoundCardChanged(const bool up) final;
     // #################### end of overriding APIs from PlatformGlobalCallback ########
 
     struct VendorDebug {

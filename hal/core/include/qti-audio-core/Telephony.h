@@ -166,6 +166,7 @@ class Telephony : public ::aidl::android::hardware::audio::core::BnTelephony {
     void onPlaybackClose();
 
     void updateVoiceMetadataForBT(bool call_active);
+    void onSoundCardStateChanged(const bool up);
     std::weak_ptr<StreamOut> mStreamOutPrimary;
     std::weak_ptr<StreamIn> mStreamInPrimary;
 

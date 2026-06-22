@@ -1392,6 +1392,12 @@ void Module::onSoundDose(void* const eventData, const AudioDevice& device) {
     mSoundDose->onSoundDose(eventData, device);
 }
 
+void Module::onSoundCardChanged(const bool up) {
+    if (mTelephony) {
+        mTelephony->onSoundCardStateChanged(up);
+    }
+}
+
 // #################### end of overriding APIs from PlatformGlobalCallback ########
 
 void Module::cleanUpPatch(int32_t patchId) {

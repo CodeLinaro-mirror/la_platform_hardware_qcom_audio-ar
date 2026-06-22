@@ -30,6 +30,7 @@
 #include <qti-audio-core/Utils.h>
 #include <qti-audio-core/PlatformUtils.h>
 #include <system/audio.h>
+#include <future>
 
 using aidl::android::media::audio::common::AudioDevice;
 using aidl::android::media::audio::common::AudioDeviceAddress;
@@ -706,7 +707,25 @@ void Telephony::updateCrsDevice() {
     }
 }
 
-
+void Telephony::onSoundCardStateChanged(const bool up) {
+    // Called from PAL SSR thread via PlatformGlobalCallback: must NOT acquire mLock
+    // or call any PAL API here, as the SSR thread may be waited on by a thread
+    // holding mLock. Detach a thread to safely acquire mLock.
+    LOG(INFO) << __func__ << ": sound card " << (up ? "online" : "offline");
+    if (!up) {
+        return;
+    }
+    std::weak_ptr<Telephony> weakSelf = ref<Telephony>();
+    std::async(std::launch::async, [weakSelf]() {
+        auto self = weakSelf.lock();
+        if (!self) {
+            return; // Telephony already destroyed, skip
+        }
+        std::scoped_lock lock{self->mLock};
+        LOG(INFO) << "onSoundCardStateChanged: sound card online, trigger updateCalls";
+        self->updateCalls();
+    });
+}
 
 AudioDevice Telephony::getMatchingTxDevice(const AudioDevice& rxDevice) {
     /** Todo: A more comprehensive approach is needed for predicting the Tx device based on the
