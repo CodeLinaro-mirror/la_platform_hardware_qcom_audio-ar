@@ -432,13 +432,13 @@ static size_t get_kperiod_size(uint32_t sample_rate) {
     size_t size=0;
     switch(sample_rate) {
         case 48000:
-            size = 512;
+            size = 256;
             break;
         case 32000:
             size = 256;
             break;
         case 24000:
-            size = 256;
+            size = 128;
             break;
         case 16000:
             size = 128;
