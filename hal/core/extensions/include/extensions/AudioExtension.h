@@ -51,9 +51,11 @@ static std::string kHfpLibrary = "libhfp_pal.so";
 static std::string kFmLibrary = "libfmpal.so";
 static std::string kKarokeLibrary = "dummy.so"; // TODO
 static std::string kGefLibrary = "libqtigefar.so";
+static std::string kBtSinkLibrary = "libbtsink_pal.so";
 
 static std::string kBatteryListenerProperty = "vendor.audio.feature.battery_listener.enable";
 static std::string kHfpProperty = "vendor.audio.feature.hfp.enable";
+static std::string kBtSinkProperty = "vendor.audio.feature.btsink.enable";
 static std::string kBluetoothProperty = "vendor.audio.feature.a2dp_offload.enable";
 
 const std::map<tSESSION_TYPE, pal_device_id_t> SessionTypePalDevMap{
@@ -98,6 +100,10 @@ typedef int (*hfp_set_mic_mute_t)(bool state);
 typedef int (*hfp_set_mic_mute2_t)(bool state);
 typedef void (*hfp_set_device_t)(struct pal_device *devices);
 
+typedef void (*btsink_init_t)();
+typedef bool (*btsink_is_active_t)();
+typedef void (*btsink_set_parameters_t)(struct str_parms*);
+typedef int (*btsink_set_mic_mute_t)(bool state);
 typedef void (*a2dp_bt_audio_pre_init_t)(void);
 typedef void (*register_reconfig_cb_t)(int (*reconfig_cb)(tSESSION_TYPE, int));
 
@@ -145,6 +151,17 @@ class A2dpExtension : public AudioExtensionBase {
 
     a2dp_bt_audio_pre_init_t a2dp_bt_audio_pre_init = nullptr;
     register_reconfig_cb_t register_reconfig_cb = nullptr;
+};
+
+class A2dpSinkExtension : public AudioExtensionBase {
+  public:
+    A2dpSinkExtension();
+    ~A2dpSinkExtension();
+    void audio_extn_btsink_set_parameters(struct str_parms* params);
+
+  private:
+    btsink_init_t btsink_init;
+    btsink_set_parameters_t btsink_set_parameters;
 };
 
 class HfpExtension : public AudioExtensionBase {
@@ -230,6 +247,7 @@ class AudioExtension {
     std::unique_ptr<BatteryListenerExtension> mBatteryListenerExtension =
             std::make_unique<BatteryListenerExtension>();
     std::unique_ptr<A2dpExtension> mA2dpExtension = std::make_unique<A2dpExtension>();
+    std::unique_ptr<A2dpSinkExtension> mA2dpSinkExtension = std::make_unique<A2dpSinkExtension>();
     std::unique_ptr<HfpExtension> mHfpExtension = std::make_unique<HfpExtension>();
     std::unique_ptr<FmExtension> mFmExtension = std::make_unique<FmExtension>();
     std::unique_ptr<KarokeExtension> mKarokeExtension = std::make_unique<KarokeExtension>();

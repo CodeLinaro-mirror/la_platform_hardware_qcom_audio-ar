@@ -338,6 +338,7 @@ static int32_t start_hfp() {
         pal_stream_stop(hfpmod.rx_stream_handle);
         pal_stream_close(hfpmod.rx_stream_handle);
         hfpmod.rx_stream_handle = nullptr;
+        hfpmod.tx_stream_handle = nullptr;
         return ret;
     }
     ret = pal_stream_start(hfpmod.tx_stream_handle);
