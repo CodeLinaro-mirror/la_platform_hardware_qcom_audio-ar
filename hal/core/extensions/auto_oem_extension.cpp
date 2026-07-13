@@ -270,38 +270,31 @@ void AudioVehicleListener::onPropertyEvent(const std::vector<std::unique_ptr<IHa
 exit:
     LOG(VERBOSE) << __func__ << ": Exit ";
 }
-void  set_spatilisation(struct str_parms *parms)
-{
-    char value[256];
-    LOG(DEBUG) << __func__ << ": parameters : " << str_parms_to_str(parms);
-    int ret = str_parms_get_str(parms, "spacialization_area", value, sizeof(value));
-    if (ret >= 0)
-    {
-        LOG(DEBUG)<< __func__<<": value:"<< value;
-        std::string key(value);
-        auto it = SpeakerMap.find(key);
 
-        if (it != SpeakerMap.end()) {
-            LOG(DEBUG) << __func__ << "Found: " << it->first << " -> " << it->second << std::endl;
-            ::aidl::qti::awx::VolumeParams spparams;
-            ::aidl::qti::awx::pal_awx_param_t *pal_param = (aidl::qti::awx::pal_awx_param_t *)malloc(sizeof(aidl::qti::awx::pal_awx_param_t));
-            if (pal_param != NULL)
-            {
-                pal_param->param_id = SPATIALISATION_PARAM_ID;
-                spparams.eq_mask = 0x7E ; // Set for all bus
-                spparams.value[0] = it->second;
-                pal_param->param_size = sizeof(::aidl::qti::awx::VolumeParams);
-                pal_param->data = &spparams;
+void set_spatilisation(const char *value) {
+    if (value == nullptr)
+        return;
 
-                ::aidl::qti::awx::PalParamDelegator::AWX_set_param(pal_param, aidl::qti::awx::SYNC_WITH_AUDIO_BUS,true);
-                free(pal_param);
-            }
+   LOG(DEBUG) << __func__ << ": value" << value;
 
-        } else {
-            LOG(DEBUG) << "spacialization_area not found: " << key << std::endl;
-        }
+    auto it = SpeakerMap.find(std::string(value));
 
+    if (it == SpeakerMap.end()) {
+        LOG(DEBUG) << "spacialization_area not found: " << value;
+        return;
     }
+
+    ::aidl::qti::awx::VolumeParams spparams;
+    ::aidl::qti::awx::pal_awx_param_t pal_param;
+
+    pal_param.param_id = SPATIALISATION_PARAM_ID;
+    pal_param.param_size = sizeof(::aidl::qti::awx::VolumeParams);
+    pal_param.data = &spparams;
+
+    spparams.eq_mask = 0x7E;  // Set for all bus
+    spparams.value[0] = it->second;
+
+    ::aidl::qti::awx::PalParamDelegator::AWX_set_param(&pal_param, aidl::qti::awx::SYNC_WITH_AUDIO_BUS, true);
 }
 
 void update_sdvc(param_type2_t *params) {
@@ -341,44 +334,32 @@ exit:
     LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
+void set_sdvc(const char *value) {
+    if (value == nullptr)
+        return;
 
-void set_sdvc(struct str_parms *parms)
-{
-    char value[256];
-    LOG(DEBUG) << __func__ << ": parameters : " << str_parms_to_str(parms);
-    int ret = str_parms_get_str(parms, "sdvcprofile", value, sizeof(value));
-
-    if (ret >= 0) {
-        int result = atoi(value);
-        gs_SDVCPofile = result;
-        LOG(DEBUG)<< __func__<<": value:"<< value << " result:" << result;
-        struct param_type2_t sdvc_data;
-        sdvc_data.value = gs_SDVCPofile;
-        update_sdvc(&sdvc_data);
-
-    }
+    int result = atoi(value);
+    gs_SDVCPofile = result;
+    LOG(DEBUG) << __func__<< ": value:" << value << " result:" << result;
+    struct param_type2_t sdvc_data;
+    sdvc_data.value = gs_SDVCPofile;
+    update_sdvc(&sdvc_data);
 }
 
-void set_powerpolicy(struct str_parms *parms)
-{
-    char value[256];
-    LOG(DEBUG) << __func__ << ": parameters : " << str_parms_to_str(parms);
-    int ret = str_parms_get_str(parms, "power_policy", value, sizeof(value));
+void set_powerpolicy(const char *value) {
+    if (value == nullptr)
+        return;
 
-    if (ret >= 0) {
-        int result = atoi(value);
-        LOG(DEBUG)<< __func__<<": value:"<< value << " result:" << result;
+    int result = atoi(value);
 
-        // Power Policy is enabled
-        if (result) {
-            gs_powerpolicy = POWER_POLICY_ENABLE;
-            // Open Graph and gsp_palHandle
-            open_stream();
-        } else {
-            // Close Graph and update gsp_palHandle to NULL
-            gs_powerpolicy = POWER_POLICY_DISABLE;
-            close_stream();
-        }
+    LOG(DEBUG) << __func__<< ": value:" << value << " result:" << result;
+
+    if (result) {
+        gs_powerpolicy = POWER_POLICY_ENABLE;
+        open_stream();
+    } else {
+        gs_powerpolicy = POWER_POLICY_DISABLE;
+        close_stream();
     }
 }
 
@@ -429,26 +410,29 @@ exit:
     LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
-int set_oem_audio_source_params(struct str_parms *parms) {
-    int ret =0;
-    struct pal_awx_source_data source_data;
+int set_oem_audio_source_params(const char *value) {
+    int ret = -1;
+    if (value == nullptr) {
+        LOG(ERROR) << __func__ << ": AudioSource value is null";
+        return ret;
+    }
 
-    memset(&source_data, 0, sizeof(struct pal_awx_source_data));
+    int sourceType = atoi(value);
 
-    ret = find_source_type(parms);
-    if (ret >= MIN_AUDIO_SOURCE_VALUE && ret <= MAX_AUDIO_SOURCE_VALUE) {
-        LOG(DEBUG) << __func__ << ": valid audio source type" ;
-        source_data.value[EQ_MASK_SOURCE_VAL] = ret;
+    if (sourceType >= MIN_AUDIO_SOURCE_VALUE && sourceType <= MAX_AUDIO_SOURCE_VALUE) {
+        struct pal_awx_source_data source_data = {};
+        LOG(DEBUG) << __func__ << ": valid audio source type";
+        source_data.value[EQ_MASK_SOURCE_VAL] = sourceType;
         // cache the previous source data
-        gs_audioSourceType = ret;
+        gs_audioSourceType = sourceType;
         update_audiosourcedata(&source_data);
     } else {
-        LOG(WARNING) << __func__ << ": invalid audio source type" ;
+        LOG(WARNING) << __func__ << ": invalid audio source type";
     }
-    return ret;
+    return sourceType;
 }
-int set_vehicle_speed(int32_t val)
-{
+
+int set_vehicle_speed(int32_t val) {
     LOG(VERBOSE) << __func__ << ": Enter " ;
     struct param_type2_t speed_data;
     memset(&speed_data, 0, sizeof(struct param_type2_t));
@@ -589,8 +573,7 @@ int convertFloatToInt(float value) {
     return intValue;
 }
 
-void  set_type2_param(int paramID, int ParamValue)
-{
+void  set_type2_param(int paramID, int ParamValue) {
     aidl::qti::awx::pal_awx_param_t *pal_param = (aidl::qti::awx::pal_awx_param_t *)malloc(sizeof(aidl::qti::awx::pal_awx_param_t));
     struct param_type2_t type2params;
 
@@ -603,7 +586,21 @@ void  set_type2_param(int paramID, int ParamValue)
         type2params.value = ParamValue;
         LOG(DEBUG) << __func__ << ": Successfully created pal_param";
 
-        aidl::qti::awx::PalParamDelegator::AWX_set_param(pal_param, aidl::qti::awx::SYNC_WITHOUT_AUDIO_BUS);
+        if (POWER_POLICY_ENABLE == gs_powerpolicy) {
+            if (gsp_palHandle == NULL) {
+                open_stream();
+            }
+
+            // Check the pal Handle is not NULL before processing the request.
+            if (gsp_palHandle != NULL) {
+                aidl::qti::awx::PalParamDelegator::AWX_set_param_handle(gsp_palHandle,pal_param, aidl::qti::awx::SYNC_WITHOUT_AUDIO_BUS);
+            }
+            else {
+                LOG(ERROR) << "Open Stream Failed";
+            }
+        } else{
+            LOG(ERROR) << "Power policy sleep is enabled no updates can be done";
+        }
     } else {
         LOG(ERROR) << "pal_param is null";
         goto exit;
@@ -617,61 +614,39 @@ exit:
     LOG(VERBOSE) << __func__ << ": Exit ";
 }
 
-
-int setGeometryParam(struct str_parms *parms)
-{
-    int ret = 0;
-
-    if (parms != NULL) {
-        char value[256];
-
-        ret = str_parms_get_str(parms, "Fader", value, sizeof(value));
-
-        if (ret >= 0) {
-            float valueinFloat;
-            char *endptr = NULL;
-
-            valueinFloat = strtof(value, &endptr);
-            if (endptr == value) {
-                LOG(ERROR) << "No digits were found\n";
-            } else {
-                LOG(ERROR) << "The float value is:" << valueinFloat;
-            }
-
-            int awxValue = convertFloatToInt(valueinFloat);
-            int paramID = FADER_PARAM_ID;
-            LOG(DEBUG) << "Fader Converted  Value " << awxValue << "ParamId " << paramID;
-            gs_Fader = awxValue;
-            set_type2_param(paramID,awxValue);
-        }
-
-
-        ret = str_parms_get_str(parms, "Balance", value, sizeof(value));
-
-        if (ret >= 0) {
-            float valueinFloat;
-            char *endptr = NULL;
-            valueinFloat = strtof(value, &endptr);
-            if (endptr == value) {
-                LOG(ERROR) << "No digits were found\n";
-            } else {
-                LOG(ERROR) << "The float value is:" << valueinFloat;
-            }
-
-            int awxValue = convertFloatToInt(valueinFloat);
-            int paramID = BALANCE_PARAM_ID;
-            // cache the previous value
-            gs_Balance = awxValue;
-            LOG(DEBUG) << "Balance awx Value" << awxValue << "ParamId " << paramID;
-            set_type2_param(paramID,awxValue);
-        }
+int setGeometryParam(const char *key, const char *value) {
+    int ret = -1;
+    if (key == nullptr || value == nullptr) {
+        LOG(ERROR) << __func__ << ": Invalid input";
+        return ret;
     }
-    else {
-        LOG(ERROR) << "input Params are NULL\n";
+
+    char *endptr = nullptr;
+    float valueInFloat = strtof(value, &endptr);
+
+    if (endptr == value) {
+        LOG(ERROR) << __func__ << ": Invalid float value";
+        return ret;
+    }
+
+    int awxValue = convertFloatToInt(valueInFloat);
+
+    if (strncmp(key, "Fader", sizeof("Fader") - 1) == 0) {
+        gs_Fader = awxValue;
+        LOG(DEBUG) << "Fader Converted Value: " << awxValue << " ParamId: " << FADER_PARAM_ID;
+        set_type2_param(FADER_PARAM_ID, awxValue);
+        ret = 0;
+    } else if (strncmp(key, "Balance", sizeof("Balance") - 1) == 0) {
+        gs_Balance = awxValue;
+        LOG(DEBUG) << "Balance Converted Value: "<< awxValue << " ParamId: " << BALANCE_PARAM_ID;
+        set_type2_param(BALANCE_PARAM_ID, awxValue);
+        ret = 0;
+    } else {
+        LOG(ERROR) << __func__ << ": Unsupported key: " << key;
+        return ret;
     }
 
     return ret;
-
 }
 
 int oem_pal_param_update(const std::string& id) {
@@ -792,33 +767,38 @@ extern "C" __attribute__((visibility("default")))int oem_init(void)
 }
 
 extern "C" __attribute__((visibility("default")))void oem_set_parameters(struct str_parms *parms) {
-
+    char value[256] = {0};
     int ret = 0;
-    // AudioManager.setvendorparams()
-       if (parms != NULL) {
-            ret = set_oem_audio_source_params(parms);
 
-            // if Source Params are found no need to check for Geometry
-            if (ret != 0)
-            {
-              setGeometryParam(parms);
-              set_spatilisation(parms);
-              set_sdvc(parms);
-              set_powerpolicy(parms);
-            }
-        }
-        else {
-            LOG(ERROR) << "audio source params are null, unable to proceed ";
-            goto exit;
-        }
+    if (parms == nullptr) {
+        LOG(ERROR) << "audio source params are null, unable to proceed";
+        return;
+    }
 
-exit:
-    LOG(VERBOSE) << __func__ << ": Exit";
+    if (str_parms_get_str(parms, "AudioSource", value, sizeof(value)) >= 0) {
+        ret = set_oem_audio_source_params(value);
+    }
+    if (ret != 0) {
+        if (str_parms_get_str(parms, "power_policy", value, sizeof(value)) >= 0) {
+            set_powerpolicy(value);
+        } else if (str_parms_get_str(parms, "sdvcprofile", value, sizeof(value)) >= 0) {
+            set_sdvc(value);
+        } else if (str_parms_get_str(parms, "spacialization_area", value, sizeof(value)) >= 0) {
+            set_spatilisation(value);
+        } else if (str_parms_get_str(parms, "Fader", value, sizeof(value)) >= 0) {
+            setGeometryParam("Fader", value);
+        } else if (str_parms_get_str(parms, "Balance", value, sizeof(value)) >= 0) {
+            setGeometryParam("Balance", value);
+        } else {
+            LOG(DEBUG) << __func__ << ": not recognized parameter key";
+        }
+    }
+
+    LOG(DEBUG) << __func__ << ": Exit";
 }
 
 extern "C" __attribute__((visibility("default")))int oem_get_parameters(const std::string& id){
     int status = 0;
-    int ret =0;
 
     // AudioManager.getvendorparams()
     status = oem_pal_param_update(id);
@@ -836,21 +816,9 @@ extern "C" __attribute__((visibility("default"))) void streamInfo(pal_stream_typ
     oemStreamType = streamType;
     LOG(DEBUG) << __func__ << " oemStreamType: " << oemStreamType;
 
-    if (gs_VehicleSpeed != INVALID_INIT_VALUE ) {
-        set_vehicle_speed(gs_VehicleSpeed);
-    }
     if (gs_audioSourceType != INVALID_INIT_VALUE ) {
         struct pal_awx_source_data source_data;
         source_data.value[EQ_MASK_SOURCE_VAL] = gs_audioSourceType;
         update_audiosourcedata(&source_data);
-    }
-    if (gs_Balance != INVALID_INIT_VALUE) {
-        set_type2_param(BALANCE_PARAM_ID,gs_Balance);
-    }
-    if (gs_Fader != INVALID_INIT_VALUE) {
-        set_type2_param(FADER_PARAM_ID,gs_Fader);
-    }
-    if (gs_FanSpeed != INVALID_INIT_VALUE) {
-        set_fan_speed(gs_FanSpeed);
     }
 }
