@@ -16,6 +16,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sched.h>
 #include "PalApi.h"
 
 #include <pthread.h>
@@ -114,6 +115,7 @@ int scd_file_path_index_ul = INVALID_PATH;
 int dl_period_size = 0;
 int ul_period_size = 0;
 static int32_t stop_hfp();
+static void hfp_boost_thread_priority(const char *tag);
 static int hfp_get_sampleRate_period_size_UL_processing(uint32_t sample_rate)
 {
    int size = 0;
@@ -213,6 +215,7 @@ static void close_hfp_pcm_dump() {
 static void *hfp_dl_thread(void *__unused) {
     int ret = 0;
     struct pal_buffer palBuffer;
+    hfp_boost_thread_priority("hfp_dl_thread:");
     int16_t *src_buffer = (int16_t *)hfpmod.DL_TX_stream_buffer;
     int16_t *dst_buffer = (int16_t *)hfpmod.DL_RX_stream_buffer;
     palBuffer.buffer = (uint8_t *)hfpmod.DL_RX_stream_buffer;
@@ -309,6 +312,7 @@ static void *hfp_ul_thread(void *__unused) {
 
     int ret = 0;
     struct pal_buffer palBuffer;
+    hfp_boost_thread_priority("hfp_ul_thread:");
     int16_t *src_buffer = (int16_t *)hfpmod.UL_ECMX_stream_buffer;
     int16_t *dst_buffer = (int16_t *)hfpmod.UL_RX_stream_buffer;
     int16_t *deint_buffer = (int16_t *)hfpmod.UL_TX_stream_buffer;
@@ -426,6 +430,22 @@ static void *hfp_ul_thread(void *__unused) {
     LOG(DEBUG) << __func__ << " End";
     return (void*)0;
  }
+static void hfp_boost_thread_priority(const char *tag) {
+    // HFP SCO loopback threads carry real-time PCM (one WBS frame = 20ms). At cold
+    // boot the CPUs are saturated by other SCHED_OTHER (nice 0, prio 120) workloads,
+    // starving these threads for hundreds of ms and causing ringtone glitches. Run
+    // them SCHED_FIFO like the FAST stream workers (see Stream.cpp initInstance). The
+    // host process may lack CAP_SYS_NICE, so a failure to set is logged, not fatal.
+    struct sched_param param;
+    param.sched_priority = 3; // Must match SchedulingPolicyService.PRIORITY_MAX (Java).
+    if (sched_setscheduler(0, SCHED_FIFO | SCHED_RESET_ON_FORK, &param) != 0) {
+        LOG(WARNING) << tag << " failed to set SCHED_FIFO for HFP thread, errno "
+                     << errno;
+    } else {
+        LOG(DEBUG) << tag << " set SCHED_FIFO priority " << param.sched_priority;
+    }
+}
+
 static void start_hfp_threads() {
     int err = 0;
 
