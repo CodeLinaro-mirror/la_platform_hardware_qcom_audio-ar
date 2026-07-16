@@ -5,6 +5,7 @@
 
 #define LOG_TAG "AHAL_Platform_QTI"
 
+#include "DirectAlsaUtils.h"
 #include <android-base/logging.h>
 #include <android-base/properties.h>
 #include <cutils/str_parms.h>
@@ -592,7 +593,16 @@ std::vector<AudioProfile> Platform::getDynamicProfiles(
     const auto& devicePortExt = dynamicDeviceAudioPort.ext.get<AudioPortExt::Tag::device>();
 
     if (isUsbDevice(devicePortExt.device)) {
-        return getUsbProfiles(dynamicDeviceAudioPort);
+        /* Todo start remove below line with cleanup of this with evil 🤮 mutable mUSBCapEnable*/
+        getUsbProfiles(dynamicDeviceAudioPort);
+        /* Todo end remove */
+        const auto& deviceAddressAlsa =
+                devicePortExt.device.address.get<AudioDeviceAddress::Tag::alsa>();
+        if (!isValidAlsaAddr(deviceAddressAlsa)) return {};
+        const auto cardId = deviceAddressAlsa[0];
+        const auto deviceId = deviceAddressAlsa[1];
+        return alsa::internal::getHardwareSupportedProfiles(cardId, deviceId,
+                                                            isOutputDevice(devicePortExt.device));
     }
 
     LOG(VERBOSE) << __func__ << " unsupported " << dynamicDeviceAudioPort.toString();
