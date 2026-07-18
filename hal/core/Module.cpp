@@ -2456,7 +2456,7 @@ bool Module::parseUvVoiceCueStatusConfig(const std::string& value,
         } else if (key == "voip") {
             *usecaseMask |= UV_FLUENCE_VOIP_BIT;
         } else if (key == "sva") {
-            *usecaseMask |= UV_FLUENCE_SVA_BIT;
+            *usecaseMask |= UV_FLUENCE_ASR_BIT;
         } else {
             LOG(ERROR) << __func__ << ": unknown key: " << key;
             return false;
