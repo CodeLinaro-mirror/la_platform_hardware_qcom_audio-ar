@@ -2399,7 +2399,7 @@ void Module::updateVoiceCueStatus(uint32_t usecaseMask) {
                << std::hex << uvConfig.usecase_mask << std::dec;
     ret = ::pal_set_param(PAL_PARAM_ID_UV_VOICE_CUE_ENABLE,
                           palParamPayload,
-                          palParamPayload->payload_size);
+                          byteSize);
     if (ret) {
         LOG(ERROR) << __func__ << ": failed to set PAL_PARAM_ID_UV_VOICE_CUE_ENABLE "
                    << ret;
@@ -2455,7 +2455,7 @@ bool Module::parseUvVoiceCueStatusConfig(const std::string& value,
             *usecaseMask |= UV_FLUENCE_TELEPHONY_BIT;
         } else if (key == "voip") {
             *usecaseMask |= UV_FLUENCE_VOIP_BIT;
-        } else if (key == "sva") {
+        } else if (key == "asr") {
             *usecaseMask |= UV_FLUENCE_ASR_BIT;
         } else {
             LOG(ERROR) << __func__ << ": unknown key: " << key;
