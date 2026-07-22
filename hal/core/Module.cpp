@@ -2417,17 +2417,64 @@ uint8_t* Module::stringToUint8Array(const std::string&& str, size_t* size) {
     std::vector<uint8_t> cache;
     std::string token;
 
+    if (size != nullptr) {
+        *size = 0;
+    }
     while (std::getline(iss, token, ',')) {
-        int value = std::stoi(token);
+        // Trim surrounding whitespace so " 12 " parses like "12".
+        const auto begin = token.find_first_not_of(" \t\r\n");
+        if (begin == std::string::npos) {
+            // An empty token after splitting on ',' means either a trailing comma
+            // (e.g. "1,2,3,") or a mid-stream omission (e.g. "1,,3").
+            // Check if the stream is exhausted (trailing comma) without consuming it.
+            if (iss.peek() == std::char_traits<char>::eof()) {
+                LOG(VERBOSE) << __func__ << ": Tolerate and skip trailing empty token";
+                continue;
+            } else {
+                LOG(ERROR) << __func__ << ": Fatal: Mid-stream empty token. Aborting parsing.";
+                return nullptr;
+            }
+        }
+        const auto end = token.find_last_not_of(" \t\r\n");
+        token = token.substr(begin, end - begin + 1);
+
+        // Utilize non-throwing std::strtol instead of std::stoi for exception-disabled (-fno-exceptions) compiler targets
+        char* endptr = nullptr;
+        errno = 0;
+        long value = std::strtol(token.c_str(), &endptr, 10);
+
+        // Defense 1: Entirely invalid token with no numeric conversion (e.g. "no_file")
+        if (endptr == token.c_str()) {
+            LOG(ERROR) << __func__ << ": invalid token (no conversion): \"" << token << "\"";
+            return nullptr;
+        }
+        // Defense 2: Token contains trailing non-numeric garbage characters (e.g. "12abc")
+        if (*endptr != '\0') {
+            LOG(ERROR) << __func__ << ": non-numeric characters in token: \"" << token << "\"";
+            return nullptr;
+        }
+        // Defense 3: Overflow or underflow of the numeric scale
+        if (errno == ERANGE) {
+            LOG(ERROR) << __func__ << ": token value out of range (overflow): \"" << token << "\"";
+            return nullptr;
+        }
         cache.push_back(static_cast<uint8_t>(value));
     }
 
     size_t dataSize = cache.size();
+    if (dataSize == 0) {
+        LOG(ERROR) << __func__ << ": no valid data parsed from \"" << str << "\"";
+        return nullptr;
+    }
     uint8_t* resArray = (uint8_t *) calloc(1, dataSize);
+    if (resArray == nullptr) {
+        LOG(ERROR) << __func__ << ": calloc failed for " << dataSize << " bytes";
+        return nullptr;
+    }
     std::copy(cache.begin(), cache.end(), resArray);
 
     if (size != nullptr) {
-      *size = dataSize;
+        *size = dataSize;
     }
     return resArray;
 }
