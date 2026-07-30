@@ -157,8 +157,11 @@ ndk::ScopedAStatus StreamInPrimary::configureConnectedDevices_I() {
     } else if (mTag == Usecase::VOIP_RECORD) {
         mPlatform.configurePalDevicesCustomKey(connectedPalDevices, "");
         if (mPlatform.getVoiceCueOnVoipEnable()) {
-            mPlatform.configurePalDevicesCustomKey(connectedPalDevices, "voicecue");
-            LOG(INFO) << __func__ << ": setting custom key as voicecue";
+            if (connectedPalDevices.size() > 0 &&
+                mPlatform.isVoiceCueTxDeviceSupport(connectedPalDevices[0].id)) {
+                mPlatform.configurePalDevicesCustomKey(connectedPalDevices, "voicecue");
+                LOG(INFO) << __func__ << ": setting custom key as voicecue";
+            }
         }
     }
 
@@ -639,8 +642,11 @@ void StreamInPrimary::configure() {
     } else if (mTag == Usecase::VOIP_RECORD) {
        attr->type = PAL_STREAM_VOIP_TX;
        if (mPlatform.getVoiceCueOnVoipEnable()) {
-           mPlatform.configurePalDevicesCustomKey(palDevices, "voicecue");
-           LOG(INFO) << __func__ << ": setting custom key as voicecue";
+           if (palDevices.size() > 0 &&
+               mPlatform.isVoiceCueTxDeviceSupport(palDevices[0].id)) {
+               mPlatform.configurePalDevicesCustomKey(palDevices, "voicecue");
+               LOG(INFO) << __func__ << ": setting custom key as voicecue";
+           }
         }
     } else if (mTag == Usecase::VOICE_CALL_RECORD) {
         attr->type = PAL_STREAM_VOICE_CALL_RECORD;

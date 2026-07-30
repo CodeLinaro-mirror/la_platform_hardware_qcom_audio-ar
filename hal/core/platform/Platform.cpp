@@ -1754,4 +1754,18 @@ void Platform::registerPlatformGlobalCallBack(PlatformGlobalCallback* platformGl
     mPlatformGlobalCallback = platformGlobalCallback;
 }
 
+bool Platform::isVoiceCueTxDeviceSupport(pal_device_id_t devId) {
+    bool isMatch = false;
+    switch (devId) {
+        case PAL_DEVICE_IN_SPEAKER_MIC:
+        case PAL_DEVICE_IN_HANDSET_MIC:
+            isMatch = true;
+            break;
+        default:
+            isMatch = false;
+            break;
+    }
+    return isMatch;
+}
+
 } // namespace qti::audio::core
