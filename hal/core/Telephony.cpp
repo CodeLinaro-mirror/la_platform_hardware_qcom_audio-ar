@@ -495,6 +495,14 @@ void Telephony::setDevices(const std::vector<AudioDevice>& devices, const bool u
             }
             mTxDevice = devices[0];
             updateDevices();
+        } else if (isAnyCallActive() &&
+                   isBluetoothLEDevice(devices[0]) && isBluetoothLEDevice(mRxDevice)) {
+            /* Force updateDevices() when BLE TX connects late; PAL may have fallen back
+             * to handset mic if BLE IN was unavailable during the earlier RX connect.
+             */
+            LOG(INFO) << __func__ << ": BLE TX connected on active call, updating TX device";
+            mTxDevice = devices[0];
+            updateDevices();
         }
     }
 }
