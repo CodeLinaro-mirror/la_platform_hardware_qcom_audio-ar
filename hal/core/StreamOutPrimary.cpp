@@ -153,9 +153,7 @@ ndk::ScopedAStatus StreamOutPrimary::configureConnectedDevices_I() {
         return ndk::ScopedAStatus::ok();
     }
 
-    if (mTag == Usecase::LOW_LATENCY_PLAYBACK ||
-        mTag == Usecase::DEEP_BUFFER_PLAYBACK ||
-        mTag == Usecase::VOIP_PLAYBACK) {
+    if (mTag == Usecase::VOIP_PLAYBACK) {
         if (auto telephony = mContext.getTelephony().lock()) {
             telephony->onPlaybackStreamDevices(mConnectedDevices);
         }
@@ -1154,14 +1152,14 @@ void StreamOutPrimary::shutdown_I() {
         mHapticsBufSize = 0;
     }
 
+    if (mTag == Usecase::VOIP_PLAYBACK && mPalHandle != nullptr) {
+        mPlatform.setVoipRxStreamHandle(nullptr);
+    }
     if (hasOutputVoipRxFlag(mMixPortConfig.flags.value()) ||
         hasOutputDeepBufferFlag(mMixPortConfig.flags.value())) {
         if (auto telephony = mContext.getTelephony().lock()) {
             telephony->onPlaybackClose();
         }
-    }
-    if (mTag == Usecase::VOIP_PLAYBACK && mPalHandle != nullptr) {
-        mPlatform.setVoipRxStreamHandle(nullptr);
     }
 
     mIsPaused = false;

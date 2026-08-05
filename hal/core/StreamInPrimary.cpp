@@ -725,6 +725,9 @@ void StreamInPrimary::configure() {
         mPalHandle = nullptr;
         return;
     }
+    if (attr->type == PAL_STREAM_VOIP_TX) {
+        mPlatform.setVoipTxStreamHandle(mPalHandle);
+    }
     if (attr->type == PAL_STREAM_VOIP_TX && mPlatform.getCallTranslationState()) {
         if (auto telephony = mContext.getTelephony().lock()) {
             telephony->CallTranslationManager("",CALL_TRANSLATION_DIR_TX);
@@ -806,6 +809,9 @@ void StreamInPrimary::shutdown_I() {
         std::get<CompressCapture>(mExt).setPalHandle(nullptr);
     }
     mPalHandle = nullptr;
+    if (mTag == Usecase::VOIP_RECORD) {
+        mPlatform.setVoipTxStreamHandle(nullptr);
+    }
 }
 
 } // namespace qti::audio::core

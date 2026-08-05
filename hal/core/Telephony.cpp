@@ -202,10 +202,11 @@ void Telephony::setCrsDeviceFromParameters(const int deviceType) {
             goto exit;
      }
      mIsCrsDeviceReady = true;
+     mCrsDeviceFromParameter = mRxDevice;
      if (mIsCRSStarted) {
-         auto palDevices =  mPlatform.convertToPalDevices({mRxDevice});
+         auto palDevices = mPlatform.convertToPalDevices({mRxDevice});
          if (prevPalDevices[0].id != palDevices[0].id ) {
-             mTxDevice = getMatchingTxDevice(mRxDevice);
+             updateVoipConcurrentState();
              updateDevices();
          }
      } else {
@@ -227,11 +228,8 @@ void Telephony::startCrsCall() {
             LOG(ERROR) << __func__ << ": CRS device is not ready";
             return;
         }
-        // check VoIP call stream concurrence
-        pal_stream_handle_t* voipRxHandle = mPlatform.getVoipRxStreamHandle();
-        if (voipRxHandle != nullptr) {
-            mHasConcurrentPlayback = true;
-        }
+        // Determine concurrent playback state and CRS routing device
+        updateVoipConcurrentState();
         LOG(VERBOSE) << __func__ << ": voip concurrent = " << mHasConcurrentPlayback;
     }
 
@@ -624,7 +622,11 @@ void Telephony::onPlaybackStreamDevices(const std::vector<AudioDevice>& playback
         return;
     }
     if (mIsCRSDeviceSupported) {
-       return;
+        if (mIsCRSStarted) {
+            updateVoipConcurrentState();
+            updateDevices();
+        }
+        return;
     }
 
     if (mHasConcurrentPlayback && playbackStreamDevices.size() == 1) { // combo devices unsupported.
@@ -846,9 +848,9 @@ void Telephony::reconfigure(const SetUpdates& newUpdates) {
                  LOG(DEBUG) << __func__ << ": stop CRS call";
              }
          }
-         //Full sync when VSID matches
+         //Full sync CRS flag when VSID matches
          if (mSetUpdates.mVSID == newUpdates.mVSID) {
-             mSetUpdates = newUpdates;
+             mSetUpdates.mIsCrsCall = newUpdates.mIsCrsCall;
          }
     }
 
@@ -1082,6 +1084,38 @@ void Telephony::configureVoiceNsRxConfigMode() {
     }
 }
 
+void Telephony::updateVoipConcurrentState() {
+    const bool voipRxActive = (mPlatform.getVoipRxStreamHandle() != nullptr);
+    const bool voipTxActive = (mPlatform.getVoipTxStreamHandle() != nullptr);
+    if (voipRxActive) {
+       // VOIP RX stream exists: use its device, enable concurrent
+        if (auto voipRxStream = mVoipStreamWptr.lock()) {
+            const auto& devices = voipRxStream->getConnectedDevices();
+            if (!devices.empty() && isValidDevice(devices[0])) {
+                mHasConcurrentPlayback = true;
+                mRxDevice = devices[0];
+                mTxDevice = getMatchingTxDevice(mRxDevice);
+                LOG(VERBOSE) << __func__ << ": voip rx active, concurrent=true, device: "
+                          << devices[0].toString();
+                return;
+            }
+        }
+    }
+    if (voipTxActive) {
+        // VOIP TX exists but no RX: keep current device, enable concurrent
+        mHasConcurrentPlayback = true;
+        LOG(VERBOSE) << __func__ << ": voip tx only, concurrent=true, device unchanged: "
+                 << mRxDevice.toString();
+    } else {
+        // No VOIP streams: use mCrsDeviceFromParameter, disable concurrent
+        mHasConcurrentPlayback = false;
+        mRxDevice = mCrsDeviceFromParameter;
+        mTxDevice = getMatchingTxDevice(mRxDevice);
+        LOG(VERBOSE) << __func__ << ": no voip, concurrent=false, device: "
+                  << mRxDevice.toString();
+    }
+}
+
 void Telephony::setVoipPlaybackStream(std::weak_ptr<StreamCommonInterface> voipStream) {
     std::scoped_lock lock{mLock};
     mVoipStreamWptr = voipStream;
@@ -1118,7 +1152,7 @@ void Telephony::onPlaybackStart(const std::vector<AudioDevice>& playbackStreamDe
 
     if (mIsCRSDeviceSupported) {
         if (mIsCRSStarted) {
-            mHasConcurrentPlayback = true;
+            updateVoipConcurrentState();
             updateDevices();
         }
     } else if (playbackStreamDevices.size() == 1 &&
@@ -1138,7 +1172,7 @@ void Telephony::onPlaybackClose() {
     std::scoped_lock lock{mLock};
 
     if (mIsCRSDeviceSupported) {
-        mHasConcurrentPlayback = false;
+        updateVoipConcurrentState();
         if (mIsCRSStarted)
             updateDevices();
     } else {

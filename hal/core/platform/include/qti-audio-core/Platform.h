@@ -302,6 +302,9 @@ class Platform {
     void setVoipRxStreamHandle(pal_stream_handle_t* palHandle);
     pal_stream_handle_t* getVoipRxStreamHandle() const;
 
+    void setVoipTxStreamHandle(pal_stream_handle_t* palHandle);
+    pal_stream_handle_t* getVoipTxStreamHandle() const;
+
     // Set and Get Value Functions for ASR and TTS call Translation.
     void setCallTranslationState(const bool state) noexcept { mIsCallTranslationEnabled = state; }
     bool getCallTranslationState() noexcept { return mIsCallTranslationEnabled; }
@@ -440,6 +443,7 @@ class Platform {
     std::map<std::string, std::string> mParameters;
     card_status_t mSndCardStatus{CARD_STATUS_OFFLINE};
     pal_stream_handle_t* mVoipRxPalHandle{nullptr};
+    pal_stream_handle_t* mVoipTxPalHandle{nullptr};
     bool mInCallMusicEnabled{false};
     bool mIsTranslationRecordEnabled{false};
     bool mIsTranslationRxMuteEnabled{false};

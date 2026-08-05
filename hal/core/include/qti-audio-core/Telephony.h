@@ -186,6 +186,7 @@ class Telephony : public ::aidl::android::hardware::audio::core::BnTelephony {
     void stopCrsLoopback();
     void triggerHACinVoipPlayback();
     void getPlaybackStreamDevices();
+     void updateVoipConcurrentState();
     void startCallTranslation(pal_call_translation_direction direction);
     void stopCallTranslation();
     void updateBluetoothDevice();
@@ -243,6 +244,8 @@ class Telephony : public ::aidl::android::hardware::audio::core::BnTelephony {
     pal_call_translation_direction callTranslationDirection;
     // Stream Handle for VOIP Playback
     std::weak_ptr<StreamCommonInterface> mVoipStreamWptr;
+    // CRS RX device set by setCrsDeviceFromParameters()
+    ::aidl::android::media::audio::common::AudioDevice mCrsDeviceFromParameter;
     std::vector<::aidl::android::media::audio::common::AudioDevice> mPlaybackStreamDevices;
     std::vector<::aidl::android::media::audio::common::AudioDevice> CRSPluginDevices;
     Platform& mPlatform{Platform::getInstance()};

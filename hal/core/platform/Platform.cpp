@@ -278,6 +278,15 @@ pal_stream_handle_t* Platform::getVoipRxStreamHandle() const {
     return mVoipRxPalHandle;
 }
 
+void Platform::setVoipTxStreamHandle(pal_stream_handle_t* palHandle) {
+    LOG(DEBUG) << __func__ << ": Setting VOIP TX stream handle to " << palHandle;
+    mVoipTxPalHandle = palHandle;
+}
+
+pal_stream_handle_t* Platform::getVoipTxStreamHandle() const {
+    return mVoipTxPalHandle;
+}
+
 bool Platform::updateScreenState(const bool isTurnedOn) noexcept {
     mIsScreenTurnedOn = isTurnedOn;
     pal_param_screen_state_t screenState{.screen_state = mIsScreenTurnedOn};
