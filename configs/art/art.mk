@@ -237,10 +237,8 @@ PRODUCT_COPY_FILES += \
     $(CONFIG_PAL_SRC_DIR)/card-defs-native.xml:$(TARGET_COPY_OUT_VENDOR)/etc/card-defs-native.xml \
     $(CONFIG_PAL_SRC_DIR)/mixer_paths_coast_mtp_wcd9378.xml:$(CONFIG_SKU_OUT_DIR)/mixer_paths_coast_mtp_wcd9378.xml \
     $(CONFIG_PAL_SRC_DIR)/mixer_paths_coast_mtp_qmp.xml:$(CONFIG_SKU_OUT_DIR)/mixer_paths_coast_mtp_qmp.xml \
-    $(CONFIG_PAL_SRC_DIR)/mixer_paths_coast_cdp.xml:$(CONFIG_SKU_OUT_DIR)/mixer_paths_coast_cdp.xml \
     $(CONFIG_PAL_SRC_DIR)/mixer_paths_coast_qrd.xml:$(CONFIG_SKU_OUT_DIR)/mixer_paths_coast_qrd.xml \
     $(CONFIG_PAL_SRC_DIR)/mixer_paths_coast_mtp.xml:$(CONFIG_SKU_OUT_DIR)/mixer_paths_coast_mtp.xml \
-    $(CONFIG_PAL_SRC_DIR)/resourcemanager_coast_cdp.xml:$(CONFIG_SKU_OUT_DIR)/resourcemanager_coast_cdp.xml \
     $(CONFIG_PAL_SRC_DIR)/resourcemanager_coast_mtp_wcd9378.xml:$(CONFIG_SKU_OUT_DIR)/resourcemanager_coast_mtp_wcd9378.xml \
     $(CONFIG_PAL_SRC_DIR)/resourcemanager_coast_mtp_qmp.xml:$(CONFIG_SKU_OUT_DIR)/resourcemanager_coast_mtp_qmp.xml \
     $(CONFIG_PAL_SRC_DIR)/resourcemanager_coast_qrd.xml:$(CONFIG_SKU_OUT_DIR)/resourcemanager_coast_qrd.xml \
