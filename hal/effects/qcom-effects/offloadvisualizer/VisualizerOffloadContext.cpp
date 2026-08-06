@@ -388,16 +388,8 @@ std::vector<uint8_t> VisualizerOffloadContext::capture() {
         mBufferUpdateTime.tv_sec = 0;
         return result;
     }
-    int32_t latencyMs = mDownstreamLatency;
-    if(__builtin_sub_overflow(latencyMs, deltaMs, &latencyMs))
-    {
-        LOG(ERROR) << __func__ << " sub_overflow latencyMs " << mDownstreamLatency
-        << " deltaMs " << deltaMs << details();
-        return result;
-    }
-    if (latencyMs < 0) {
-        latencyMs = 0;
-    }
+    // Avoid UBSan sub-overflow when deltaMs is unexpectedly large.
+    uint32_t latencyMs = (mDownstreamLatency > deltaMs) ? (mDownstreamLatency - deltaMs) : 0;
     uint32_t deltaSamples = captureSamples + mCommon.input.base.sampleRate * latencyMs / 1000;
 
     // large sample rate, latency, or capture size, could cause overflow.
@@ -407,16 +399,15 @@ std::vector<uint8_t> VisualizerOffloadContext::capture() {
         deltaSamples = kMaxCaptureBufSize;
     }
 
-    int32_t capturePoint;
-    if(__builtin_sub_overflow((int32_t)mCaptureIdx, deltaSamples, &capturePoint))
-    {
-        LOG(ERROR) << __func__ << " sub_overflow mCaptureIdx " << mCaptureIdx
-        << " deltaSamples " << deltaSamples << details();
-        return result;
-    }
-    // a negative capturePoint means we wrap the buffer.
-    if (capturePoint < 0) {
-        uint32_t size = -capturePoint;
+    // Use unsigned arithmetic for capturePoint calculation to avoid UBSan
+    // signed-underflow when mCaptureIdx < deltaSamples, which is a normal
+    // ring-buffer wraparound case (e.g. immediately after effect enable).
+    uint32_t capturePoint;
+    if (mCaptureIdx >= deltaSamples) {
+        capturePoint = mCaptureIdx - deltaSamples;
+    } else {
+        // wrap the buffer.
+        uint32_t size = deltaSamples - mCaptureIdx;
         if (size > captureSamples) {
             size = captureSamples;
         }
