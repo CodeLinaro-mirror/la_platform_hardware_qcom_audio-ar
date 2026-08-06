@@ -31,6 +31,7 @@
 #include <aidl/android/media/audio/common/AudioMode.h>
 #include <aidl/android/media/audio/common/AudioOutputFlags.h>
 #include <aidl/android/media/audio/common/AudioPortConfig.h>
+#include <aidl/android/media/audio/common/AudioProfile.h>
 #include <aidl/android/media/audio/common/AudioUuid.h>
 #include <aidl/qti/audio/core/VString.h>
 #include <system/audio.h>
@@ -38,6 +39,7 @@
 #include <algorithm>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -357,6 +359,73 @@ constexpr size_t getPcmSampleSizeInBytes(::aidl::android::media::audio::common::
 size_t getChannelCount(
         const ::aidl::android::media::audio::common::AudioChannelLayout& layout,
         int32_t mask = std::numeric_limits<int32_t>::max()) noexcept;
+
+/*
+ * Finds an audio profile that can support one complete audio configuration.
+ *
+ * A profile list may contain multiple profiles with the same audio format, but
+ * with different supported channel masks or sample rates. Therefore, validating
+ * only by format is not sufficient. This helper returns a profile only when the
+ * requested format and all specified optional constraints are supported by the
+ * same profile.
+ *
+ * Example with duplicate format:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_16_BIT, channelMasks = [MONO],   sampleRates = [16000]
+ *
+ *   A request for PCM_16_BIT + MONO + 16000 must match Profile B. It must not
+ *   fail only because Profile A is the first PCM_16_BIT profile, and it must not
+ *   pass by combining MONO from one profile with 16000 from another profile.
+ *
+ * Example with the same format and duplicate sample rate:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_16_BIT, channelMasks = [MONO],   sampleRates = [48000]
+ *
+ *   A request for PCM_16_BIT + MONO + 48000 must match Profile B even though
+ *   48000 also appears in Profile A.
+ *
+ * Example with the same format and duplicate channel mask:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [96000]
+ *
+ *   A request for PCM_16_BIT + STEREO + 96000 must match Profile B even though
+ *   STEREO also appears in Profile A.
+ *
+ * Negative examples:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_16_BIT, channelMasks = [MONO],   sampleRates = [16000]
+ *
+ *   A request for PCM_16_BIT + MONO + 48000 must fail because no single profile
+ *   supports both MONO and 48000 together. Similarly, a request for PCM_16_BIT +
+ *   STEREO + 16000 must fail because no single profile supports both STEREO and
+ *   16000 together.
+ *
+ * Optional constraints are ignored when they are not specified. For example,
+ * passing std::nullopt for sampleRate means that any sample rate supported by
+ * the matching format/channel-mask profile is acceptable.
+ *
+ * Neutral examples:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_16_BIT, channelMasks = [MONO],   sampleRates = [16000]
+ *
+ *   A request for PCM_16_BIT + MONO + std::nullopt must match Profile B because
+ *   the sample rate is unconstrained. A request for PCM_16_BIT + std::nullopt +
+ *   48000 must match Profile A because the channel mask is unconstrained. A
+ *   request for PCM_16_BIT + std::nullopt + std::nullopt may match either
+ *   profile because both optional constraints are unconstrained.
+ *
+ * @param profiles Audio profiles to search.
+ * @param format Audio format that the matching profile must support.
+ * @param channelMask Optional channel mask that the matching profile must support.
+ * @param sampleRate Optional sample rate that the matching profile must support.
+ * @return Pointer to the first profile that satisfies the format and all
+ *         specified optional constraints, or nullptr if no such profile exists.
+ */
+const ::aidl::android::media::audio::common::AudioProfile* getSupportedAudioProfile(
+        const std::vector<::aidl::android::media::audio::common::AudioProfile>& profiles,
+        const ::aidl::android::media::audio::common::AudioFormatDescription& format,
+        const std::optional<::aidl::android::media::audio::common::AudioChannelLayout>& channelMask,
+        const std::optional<::aidl::android::media::audio::common::Int>& sampleRate) noexcept;
 
 constexpr size_t getFrameSizeInBytes(
         const ::aidl::android::media::audio::common::AudioFormatDescription& format,

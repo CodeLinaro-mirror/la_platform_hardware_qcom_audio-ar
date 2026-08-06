@@ -15,8 +15,10 @@ using ::aidl::android::media::audio::common::AudioDevice;
 using ::aidl::android::media::audio::common::AudioDeviceDescription;
 using ::aidl::android::media::audio::common::AudioDeviceType;
 using ::aidl::android::media::audio::common::AudioDeviceAddress;
+using ::aidl::android::media::audio::common::AudioFormatDescription;
 using ::aidl::android::media::audio::common::AudioPortConfig;
 using ::aidl::android::media::audio::common::AudioPortExt;
+using ::aidl::android::media::audio::common::AudioProfile;
 using ::aidl::android::media::audio::common::AudioIoFlags;
 using ::aidl::android::media::audio::common::AudioInputFlags;
 using ::aidl::android::media::audio::common::AudioOutputFlags;
@@ -32,6 +34,7 @@ using aidl::android::hardware::audio::common::RecordTrackMetadata;
 
 
 using ::aidl::android::hardware::audio::core::VendorParameter;
+using ::aidl::android::media::audio::common::Int;
 
 using ::aidl::qti::audio::core::VString;
 
@@ -80,6 +83,33 @@ bool isInputMixPortConfig(const AudioPortConfig& audioPortConfig) noexcept {
 bool isDevicePortConfig(const AudioPortConfig& audioPortConfig) noexcept {
     return audioPortConfig.ext.getTag() == AudioPortExt::Tag::device;
 };
+
+const AudioProfile* getSupportedAudioProfile(const std::vector<AudioProfile>& profiles,
+                                             const AudioFormatDescription& format,
+                                             const std::optional<AudioChannelLayout>& channelMask,
+                                             const std::optional<Int>& sampleRate) noexcept {
+    auto isSupportedProfile = [&](const auto& profile) {
+        if (profile.format != format) {
+            return false;
+        }
+        if (channelMask.has_value() &&
+            std::find(profile.channelMasks.begin(), profile.channelMasks.end(),
+                      channelMask.value()) == profile.channelMasks.end()) {
+            return false;
+        }
+        if (sampleRate.has_value() &&
+            std::find(profile.sampleRates.begin(), profile.sampleRates.end(),
+                      sampleRate.value().value) == profile.sampleRates.end()) {
+            return false;
+        }
+        return true;
+    };
+    if (auto profilesIt = std::find_if(profiles.begin(), profiles.end(), isSupportedProfile);
+        profilesIt != profiles.end()) {
+        return &(*profilesIt);
+    }
+    return nullptr;
+}
 
 bool isOutputAudioDevice(const AudioDevice& device) noexcept {
     if (device.type.type >= AudioDeviceType::OUT_DEFAULT) {
