@@ -15,6 +15,14 @@ LOCAL_CPPFLAGS := \
     -Wreorder \
     -Werror=reorder
 
+LOCAL_CFLAGS := \
+    -DBACKEND_NDK \
+    -Wall \
+    -Wextra \
+    -Werror \
+    -Wthread-safety \
+    $(ALL_HAL_DEP_C_FLAGS)
+
 LOCAL_SRC_FILES := \
     PlatformConverter.cpp
 

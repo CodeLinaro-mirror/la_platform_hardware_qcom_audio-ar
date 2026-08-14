@@ -10,6 +10,8 @@
 #include <media/stagefright/foundation/MediaDefs.h>
 #include <qti-audio/PlatformConverter.h>
 
+#include <initializer_list>
+
 using ::aidl::android::media::audio::common::AudioChannelLayout;
 using ::aidl::android::media::audio::common::AudioDeviceAddress;
 using ::aidl::android::media::audio::common::AudioDeviceDescription;
@@ -293,6 +295,141 @@ const static AidlToPalDeviceMap kAidlToPalDeviceMap =
         make_DirectMap<AudioDeviceDescription, pal_device_id_t>(getDevicePairs());
 const static AidlToPalAudioFormatMap kAidlToPalAudioFormatMap =
         make_ReverseMap<pal_audio_fmt_t, AudioFormatDescription>(getFormatPairs());
+
+static int getAidlChannelCount(const AudioChannelLayout& layout) noexcept {
+    using Tag = AudioChannelLayout::Tag;
+    switch (layout.getTag()) {
+        case Tag::indexMask:
+            return __builtin_popcount(layout.get<Tag::indexMask>());
+        case Tag::layoutMask:
+            return __builtin_popcount(layout.get<Tag::layoutMask>());
+        case Tag::voiceMask:
+            return __builtin_popcount(layout.get<Tag::voiceMask>());
+#if MEDIA_AUDIO_COMMON_TYPES_VERSION >= 5
+        case Tag::acnMask:
+            return layout.get<Tag::acnMask>() & AudioChannelLayout::ACN_CHANNEL_COUNT_BIT_MASK;
+#endif
+        case Tag::none:
+        case Tag::invalid:
+            return 0;
+    }
+    return 0;
+}
+
+static std::unique_ptr<pal_channel_info> makePalChannelInfo(
+        std::initializer_list<pal_channel_map> channelMap) noexcept {
+    auto channelInfo = std::make_unique<pal_channel_info>();
+    channelInfo->channels = channelMap.size();
+    size_t index = 0;
+    for (auto channel : channelMap) {
+        channelInfo->ch_map[index++] = static_cast<uint8_t>(channel);
+    }
+    return channelInfo;
+}
+
+// static
+std::unique_ptr<pal_channel_info> PlatformConverter::getPalChannelInfoForChannelLayout(
+        const AudioChannelLayout& layout) noexcept {
+    using Tag = AudioChannelLayout::Tag;
+    if (layout.getTag() != Tag::layoutMask) {
+        return getPalChannelInfoForChannelCount(getAidlChannelCount(layout));
+    }
+
+    switch (layout.get<Tag::layoutMask>()) {
+        case AudioChannelLayout::LAYOUT_MONO:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL});
+        case AudioChannelLayout::LAYOUT_STEREO:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR});
+        case AudioChannelLayout::LAYOUT_FRONT_BACK:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_RC});
+        case AudioChannelLayout::LAYOUT_2POINT1:
+            return makePalChannelInfo(
+                    {PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR, PAL_CHMAP_CHANNEL_LFE});
+        case AudioChannelLayout::LAYOUT_TRI:
+            return makePalChannelInfo(
+                    {PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR, PAL_CHMAP_CHANNEL_C});
+        case AudioChannelLayout::LAYOUT_TRI_BACK:
+            return makePalChannelInfo(
+                    {PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR, PAL_CHMAP_CHANNEL_RC});
+        case AudioChannelLayout::LAYOUT_QUAD:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB});
+        case AudioChannelLayout::LAYOUT_QUAD_SIDE:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_SL, PAL_CHMAP_CHANNEL_SR});
+        case AudioChannelLayout::LAYOUT_SURROUND:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_RC});
+        case AudioChannelLayout::LAYOUT_2POINT0POINT2:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_TFL, PAL_CHMAP_CHANNEL_TFR});
+        case AudioChannelLayout::LAYOUT_PENTA:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LB,
+                                       PAL_CHMAP_CHANNEL_RB});
+        case AudioChannelLayout::LAYOUT_2POINT1POINT2:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_LFE, PAL_CHMAP_CHANNEL_TFL,
+                                       PAL_CHMAP_CHANNEL_TFR});
+        case AudioChannelLayout::LAYOUT_3POINT0POINT2:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_TFL,
+                                       PAL_CHMAP_CHANNEL_TFR});
+        case AudioChannelLayout::LAYOUT_3POINT1:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE});
+        case AudioChannelLayout::LAYOUT_3POINT1POINT2:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_TFL, PAL_CHMAP_CHANNEL_TFR});
+        case AudioChannelLayout::LAYOUT_5POINT1:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB});
+        case AudioChannelLayout::LAYOUT_5POINT1_SIDE:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_SL, PAL_CHMAP_CHANNEL_SR});
+        case AudioChannelLayout::LAYOUT_5POINT1POINT2:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB,
+                                       PAL_CHMAP_CHANNEL_TFL, PAL_CHMAP_CHANNEL_TFR});
+        case AudioChannelLayout::LAYOUT_5POINT1POINT4:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB,
+                                       PAL_CHMAP_CHANNEL_TFL, PAL_CHMAP_CHANNEL_TFR,
+                                       PAL_CHMAP_CHANNEL_TBL, PAL_CHMAP_CHANNEL_TBR});
+        case AudioChannelLayout::LAYOUT_6POINT1:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB,
+                                       PAL_CHMAP_CHANNEL_RC});
+        case AudioChannelLayout::LAYOUT_7POINT1:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB,
+                                       PAL_CHMAP_CHANNEL_SL, PAL_CHMAP_CHANNEL_SR});
+        case AudioChannelLayout::LAYOUT_7POINT1POINT2:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB,
+                                       PAL_CHMAP_CHANNEL_SL, PAL_CHMAP_CHANNEL_SR,
+                                       PAL_CHMAP_CHANNEL_TFL, PAL_CHMAP_CHANNEL_TFR});
+        case AudioChannelLayout::LAYOUT_7POINT1POINT4:
+            return makePalChannelInfo({PAL_CHMAP_CHANNEL_FL, PAL_CHMAP_CHANNEL_FR,
+                                       PAL_CHMAP_CHANNEL_C, PAL_CHMAP_CHANNEL_LFE,
+                                       PAL_CHMAP_CHANNEL_LB, PAL_CHMAP_CHANNEL_RB,
+                                       PAL_CHMAP_CHANNEL_SL, PAL_CHMAP_CHANNEL_SR,
+                                       PAL_CHMAP_CHANNEL_TFL, PAL_CHMAP_CHANNEL_TFR,
+                                       PAL_CHMAP_CHANNEL_TBL, PAL_CHMAP_CHANNEL_TBR});
+        default:
+            LOG(VERBOSE) << __func__ << " falling back to channel-count map for "
+                         << layout.toString();
+            return getPalChannelInfoForChannelCount(getAidlChannelCount(layout));
+    }
+}
 
 // static
 std::unique_ptr<pal_channel_info> PlatformConverter::getPalChannelInfoForChannelCount(

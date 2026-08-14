@@ -51,6 +51,8 @@ class PlatformConverter {
     static uint16_t getBitWidthForAidlPCM(
             const ::aidl::android::media::audio::common::AudioFormatDescription&) noexcept;
 
+    static std::unique_ptr<pal_channel_info> getPalChannelInfoForChannelLayout(
+            const ::aidl::android::media::audio::common::AudioChannelLayout& layout) noexcept;
     static std::unique_ptr<pal_channel_info> getPalChannelInfoForChannelCount(int count) noexcept;
     static std::string toString() noexcept;
 };

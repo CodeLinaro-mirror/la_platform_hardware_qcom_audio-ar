@@ -161,8 +161,7 @@ std::unique_ptr<pal_stream_attributes> Platform::getPalStreamAttributes(
     }
 
     const auto& audioChannelLayout = portConfig.channelMask.value();
-    auto palChannelInfo = PlatformConverter::getPalChannelInfoForChannelCount(
-            getChannelCount(audioChannelLayout));
+    auto palChannelInfo = PlatformConverter::getPalChannelInfoForChannelLayout(audioChannelLayout);
     if (palChannelInfo == nullptr) {
         LOG(ERROR) << __func__ << " failed to find corresponding pal channel info for "
                    << audioChannelLayout.toString();
