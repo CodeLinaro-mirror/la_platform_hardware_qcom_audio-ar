@@ -121,6 +121,7 @@ class Platform {
     std::string toString() const;
     bool isSoundCardUp() const noexcept;
     bool isSoundCardDown() const noexcept;
+    static bool isVoiceCueTxDeviceSupport(pal_device_id_t devId);
 
     size_t getMinimumStreamSizeFrames(
             const std::vector<::aidl::android::media::audio::common::AudioPortConfig*>& sources,

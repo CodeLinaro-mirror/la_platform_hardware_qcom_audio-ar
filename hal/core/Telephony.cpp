@@ -1272,12 +1272,14 @@ ndk::ScopedAStatus Telephony::startCall() {
     if (mSetUpdates.mIsCrsCall) {
         strlcpy(palDevices[0].custom_config.custom_key, "crsCall",
                 sizeof(palDevices[0].custom_config.custom_key));
-        LOG(VERBOSE) << __func__ << "setting custom key as " << palDevices[0].custom_config.custom_key;
+        LOG(VERBOSE) << __func__ << " setting custom key as " << palDevices[0].custom_config.custom_key;
     }
     if (mIsVoiceCueEnabled) {
-        strlcpy(palDevices[1].custom_config.custom_key, "voicecue",
-                sizeof(palDevices[1].custom_config.custom_key));
-        LOG(VERBOSE) << __func__ << "setting custom key as " << palDevices[1].custom_config.custom_key;
+        if (mPlatform.isVoiceCueTxDeviceSupport(palDevices[1].id)) {
+            strlcpy(palDevices[1].custom_config.custom_key, "voicecue",
+                    sizeof(palDevices[1].custom_config.custom_key));
+            LOG(VERBOSE) << __func__ << " setting custom key as " << palDevices[1].custom_config.custom_key;
+        }
      }
 
     if (int32_t ret = ::pal_stream_open(
@@ -1725,9 +1727,11 @@ void Telephony::updateDevices() {
     }
     //set custom key for voicecue mode
     if (mIsVoiceCueEnabled) {
-        strlcpy(palDevices[1].custom_config.custom_key, "voicecue",
-                sizeof(palDevices[1].custom_config.custom_key));
-        LOG(VERBOSE) << __func__ << "setting custom key as " << palDevices[1].custom_config.custom_key;
+        if (mPlatform.isVoiceCueTxDeviceSupport(palDevices[1].id)) {
+            strlcpy(palDevices[1].custom_config.custom_key, "voicecue",
+                    sizeof(palDevices[1].custom_config.custom_key));
+            LOG(VERBOSE) << __func__ << "setting custom key as " << palDevices[1].custom_config.custom_key;
+        }
     }
 
     if (mSetUpdates.mIsCrsCall) {
