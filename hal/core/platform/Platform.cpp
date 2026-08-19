@@ -967,10 +967,10 @@ void Platform::doBleSuspend(const bool suspend) noexcept {
     auto isOk = doSetParam(PAL_PARAM_ID_BT_A2DP_SUSPENDED);
 
     param_bt_a2dp.dev_id = PAL_DEVICE_IN_BLUETOOTH_BLE;
-    isOk = isOk && doSetParam(PAL_PARAM_ID_BT_A2DP_CAPTURE_SUSPENDED);
+    isOk = doSetParam(PAL_PARAM_ID_BT_A2DP_CAPTURE_SUSPENDED) && isOk;
 
     param_bt_a2dp.dev_id = PAL_DEVICE_OUT_BLUETOOTH_BLE_BROADCAST;
-    isOk = isOk && doSetParam(PAL_PARAM_ID_BT_A2DP_SUSPENDED);
+    isOk = doSetParam(PAL_PARAM_ID_BT_A2DP_SUSPENDED) && isOk;
 
     LOG_IF(INFO, isOk) << __func__ << ": BLE status: " << (suspend ? "suspended" : "resumed");
 }
