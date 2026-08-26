@@ -427,6 +427,128 @@ const ::aidl::android::media::audio::common::AudioProfile* getSupportedAudioProf
         const std::optional<::aidl::android::media::audio::common::AudioChannelLayout>& channelMask,
         const std::optional<::aidl::android::media::audio::common::Int>& sampleRate) noexcept;
 
+/*
+ * Picks the channel mask from `candidates` that is "nearest" to `requested`,
+ * measured by channel count (see getChannelCount()). On a tie, prefers the
+ * candidate with the higher channel count.
+ *
+ * Example:
+ *   candidates = [MONO (1ch), STEREO (2ch), 5.1 (6ch)], requested = QUAD (4ch)
+ *   -> distances are 3, 2, 2. STEREO and 5.1 tie at distance 2, so the higher
+ *      channel count wins -> returns 5.1.
+ *
+ * Example (no tie):
+ *   candidates = [MONO (1ch), STEREO (2ch)], requested = 5.1 (6ch)
+ *   -> returns STEREO (distance 4 vs MONO's distance 5).
+ *
+ * @param candidates Channel masks to choose from; must be non-empty.
+ * @param requested The channel mask that could not be matched exactly.
+ * @return The nearest channel mask from `candidates`.
+ */
+::aidl::android::media::audio::common::AudioChannelLayout pickNearestChannelMask(
+        const std::vector<::aidl::android::media::audio::common::AudioChannelLayout>& candidates,
+        const ::aidl::android::media::audio::common::AudioChannelLayout& requested) noexcept;
+
+/*
+ * Picks the sample rate from `candidates` that is numerically nearest to
+ * `requested`. On a tie, prefers the higher rate.
+ *
+ * Example:
+ *   candidates = [44100, 48000, 96000], requested = 45000
+ *   -> returns 44100 (distance 900 vs 48000's distance 3000).
+ *
+ * Example (tie):
+ *   candidates = [44100, 48000], requested = 46050
+ *   -> both are 1950 away -> returns 48000 (the higher one).
+ *
+ * @param candidates Sample rates to choose from; must be non-empty.
+ * @param requested The sample rate that could not be matched exactly.
+ * @return The nearest sample rate from `candidates`.
+ */
+int32_t pickNearestSampleRate(const std::vector<int32_t>& candidates, int32_t requested) noexcept;
+
+/*
+ * Finds the audio profile "nearest" to a requested (format, channelMask,
+ * sampleRate) triplet when no single profile satisfies it exactly (see
+ * getSupportedAudioProfile()). Decides format, then channelMask, then
+ * sampleRate, in that priority order: a field is kept as requested whenever
+ * some remaining candidate profile still supports it; otherwise it is
+ * substituted with the nearest supported value (pickNearestChannelMask() /
+ * pickNearestSampleRate()) and the candidate set is narrowed to profiles
+ * that offer that value. The profile that survives all three steps supplies
+ * every substituted field, so the result is always a real, jointly-valid
+ * profile - never a combination synthesized across multiple profiles.
+ *
+ * Only PCM requests are refined. If `requestedFormat` is not a PCM format
+ * (e.g. AC3, DTS, other bitstream/compressed formats), this returns nullptr
+ * immediately - sample rate and channel mask are just descriptive of a fixed
+ * encoded stream for those formats, so there is nothing to compare or adjust,
+ * and swapping to a different profile could misrepresent the passthrough.
+ * Symmetrically, when the requested PCM format itself has no matching
+ * profile, the format-substitution fallback only considers other PCM
+ * profiles - it will never suggest a compressed profile as a stand-in for a
+ * PCM request.
+ *
+ * Example - only sample rate needs to move:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Requested: PCM_16_BIT + STEREO + 44100
+ *   -> format and channelMask already match Profile A, so only sampleRate is
+ *      substituted: decided = PCM_16_BIT + STEREO + 48000 (nearest to 44100).
+ *
+ * Example - format has no match at all, channelMask/sampleRate follow it:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_24_BIT, channelMasks = [5.1],    sampleRates = [96000]
+ *   Requested: PCM_32_BIT + STEREO + 48000  (no profile has PCM_32_BIT)
+ *   -> format can't be kept, so candidates = [A, B] (both PCM); STEREO narrows
+ *      candidates to [A]; 48000 matches A exactly
+ *      -> decided = PCM_16_BIT + STEREO + 48000.
+ *
+ * Example - format substitution cascades into channelMask/sampleRate too:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = PCM_24_BIT, channelMasks = [5.1],    sampleRates = [96000]
+ *   Requested: PCM_32_BIT + 5.1 + 96000  (no profile has PCM_32_BIT)
+ *   -> candidates = [A, B]; 5.1 narrows to [B]; 96000 matches B exactly
+ *      -> decided = PCM_24_BIT + 5.1 + 96000 (format, then channelMask, then
+ *         sampleRate all resolved from the one profile that fits best).
+ *
+ * Example - compressed request, no refinement attempted:
+ *   Profile A: format = PCM_16_BIT, channelMasks = [STEREO], sampleRates = [48000]
+ *   Profile B: format = AC3,        channelMasks = [5.1],    sampleRates = [48000]
+ *   Requested: DTS + 5.1 + 48000  (no profile has DTS)
+ *   -> requestedFormat.type != PCM -> returns nullptr right away, even though
+ *      Profile B's channelMask/sampleRate would otherwise "match".
+ *
+ * Example - PCM request never falls back to a compressed profile:
+ *   Profile A: format = AC3, channelMasks = [5.1], sampleRates = [48000]
+ *   Requested: PCM_16_BIT + 5.1 + 48000  (port has no PCM profile at all)
+ *   -> requestedFormat is PCM, but the "no PCM profile has this format"
+ *      fallback set is restricted to PCM profiles, which is empty here
+ *      -> returns nullptr; never suggests switching to AC3 Profile A.
+ *
+ * @param profiles Audio profiles to search; must be non-empty.
+ * @param requestedFormat Requested format; must be PCM for any refinement to
+ *        be attempted at all (see above). Used to decide the format first,
+ *        falling back to other PCM profiles if none has this exact format.
+ * @param requestedChannelMask Optional requested channel mask; left unset in
+ *        the output if unset here (never invented).
+ * @param requestedSampleRate Optional requested sample rate; left unset in
+ *        the output if unset here (never invented).
+ * @param decidedChannelMask Out: the channel mask to suggest (kept or
+ *        substituted), or unset if `requestedChannelMask` was unset.
+ * @param decidedSampleRate Out: the sample rate to suggest (kept or
+ *        substituted), or unset if `requestedSampleRate` was unset.
+ * @return The chosen profile (its `format` is the decided format), or
+ *         nullptr if `profiles` is empty, or if `requestedFormat` is not PCM.
+ */
+const ::aidl::android::media::audio::common::AudioProfile* findNearestSupportedProfile(
+        const std::vector<::aidl::android::media::audio::common::AudioProfile>& profiles,
+        const ::aidl::android::media::audio::common::AudioFormatDescription& requestedFormat,
+        const std::optional<::aidl::android::media::audio::common::AudioChannelLayout>&
+                requestedChannelMask,
+        const std::optional<::aidl::android::media::audio::common::Int>& requestedSampleRate,
+        std::optional<::aidl::android::media::audio::common::AudioChannelLayout>* decidedChannelMask,
+        std::optional<::aidl::android::media::audio::common::Int>* decidedSampleRate) noexcept;
+
 constexpr size_t getFrameSizeInBytes(
         const ::aidl::android::media::audio::common::AudioFormatDescription& format,
         const ::aidl::android::media::audio::common::AudioChannelLayout& layout) {

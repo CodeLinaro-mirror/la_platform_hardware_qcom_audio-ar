@@ -111,6 +111,136 @@ const AudioProfile* getSupportedAudioProfile(const std::vector<AudioProfile>& pr
     return nullptr;
 }
 
+AudioChannelLayout pickNearestChannelMask(const std::vector<AudioChannelLayout>& candidates,
+                                          const AudioChannelLayout& requested) noexcept {
+    const size_t requestedCount = getChannelCount(requested);
+    const AudioChannelLayout* nearest = nullptr;
+    size_t nearestCount = 0;
+    size_t nearestDistance = 0;
+    for (const auto& candidate : candidates) {
+        const size_t candidateCount = getChannelCount(candidate);
+        const size_t distance = candidateCount > requestedCount
+                ? candidateCount - requestedCount
+                : requestedCount - candidateCount;
+        if (nearest == nullptr || distance < nearestDistance ||
+            (distance == nearestDistance && candidateCount > nearestCount)) {
+            nearest = &candidate;
+            nearestCount = candidateCount;
+            nearestDistance = distance;
+        }
+    }
+    return *nearest;
+}
+
+int32_t pickNearestSampleRate(const std::vector<int32_t>& candidates,
+                              int32_t requested) noexcept {
+    int32_t nearest = candidates.front();
+    int64_t nearestDistance = std::abs(static_cast<int64_t>(nearest) - requested);
+    for (int32_t candidate : candidates) {
+        const int64_t distance = std::abs(static_cast<int64_t>(candidate) - requested);
+        if (distance < nearestDistance || (distance == nearestDistance && candidate > nearest)) {
+            nearest = candidate;
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
+}
+
+const AudioProfile* findNearestSupportedProfile(
+        const std::vector<AudioProfile>& profiles, const AudioFormatDescription& requestedFormat,
+        const std::optional<AudioChannelLayout>& requestedChannelMask,
+        const std::optional<Int>& requestedSampleRate,
+        std::optional<AudioChannelLayout>* decidedChannelMask,
+        std::optional<Int>* decidedSampleRate) noexcept {
+    decidedChannelMask->reset();
+    decidedSampleRate->reset();
+    using AudioFormatType = ::aidl::android::media::audio::common::AudioFormatType;
+    if (profiles.empty() || requestedFormat.type != AudioFormatType::PCM) {
+        return nullptr;
+    }
+
+    std::vector<const AudioProfile*> candidates;
+    for (const auto& profile : profiles) {
+        if (profile.format == requestedFormat) {
+            candidates.push_back(&profile);
+        }
+    }
+    if (candidates.empty()) {
+        for (const auto& profile : profiles) {
+            if (profile.format.type == AudioFormatType::PCM) {
+                candidates.push_back(&profile);
+            }
+        }
+    }
+    if (candidates.empty()) {
+        return nullptr;
+    }
+
+    if (requestedChannelMask.has_value()) {
+        const bool alreadySupported =
+                std::any_of(candidates.begin(), candidates.end(), [&](const auto* profile) {
+                    return std::find(profile->channelMasks.begin(), profile->channelMasks.end(),
+                                     requestedChannelMask.value()) !=
+                           profile->channelMasks.end();
+                });
+        AudioChannelLayout decided;
+        if (alreadySupported) {
+            decided = requestedChannelMask.value();
+        } else {
+            std::vector<AudioChannelLayout> allMasks;
+            for (const auto* profile : candidates) {
+                allMasks.insert(allMasks.end(), profile->channelMasks.begin(),
+                                profile->channelMasks.end());
+            }
+            decided = pickNearestChannelMask(allMasks, requestedChannelMask.value());
+        }
+        *decidedChannelMask = decided;
+        std::vector<const AudioProfile*> narrowed;
+        for (const auto* profile : candidates) {
+            if (std::find(profile->channelMasks.begin(), profile->channelMasks.end(), decided) !=
+                profile->channelMasks.end()) {
+                narrowed.push_back(profile);
+            }
+        }
+        candidates = std::move(narrowed);
+    }
+
+    if (requestedSampleRate.has_value()) {
+        const int32_t requestedRate = requestedSampleRate.value().value;
+        const bool alreadySupported =
+                std::any_of(candidates.begin(), candidates.end(), [&](const auto* profile) {
+                    return std::find(profile->sampleRates.begin(), profile->sampleRates.end(),
+                                     requestedRate) != profile->sampleRates.end();
+                });
+        int32_t decided;
+        if (alreadySupported) {
+            decided = requestedRate;
+        } else {
+            std::vector<int32_t> allRates;
+            for (const auto* profile : candidates) {
+                allRates.insert(allRates.end(), profile->sampleRates.begin(),
+                                profile->sampleRates.end());
+            }
+            decided = pickNearestSampleRate(allRates, requestedRate);
+        }
+        Int decidedInt;
+        decidedInt.value = decided;
+        *decidedSampleRate = decidedInt;
+        std::vector<const AudioProfile*> narrowed;
+        for (const auto* profile : candidates) {
+            if (std::find(profile->sampleRates.begin(), profile->sampleRates.end(), decided) !=
+                profile->sampleRates.end()) {
+                narrowed.push_back(profile);
+            }
+        }
+        candidates = std::move(narrowed);
+    }
+
+    // Guaranteed non-empty: each narrowing step above only substitutes/filters to a
+    // value that some profile still in `candidates` actually offers.
+    return candidates.front();
+}
+
 bool isOutputAudioDevice(const AudioDevice& device) noexcept {
     if (device.type.type >= AudioDeviceType::OUT_DEFAULT) {
         return true;

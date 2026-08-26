@@ -938,17 +938,48 @@ ndk::ScopedAStatus Module::setAudioPortConfig(const AudioPortConfig& in_requeste
             out_suggested->channelMask = requestedChannelMask;
             out_suggested->sampleRate = requestedSampleRate;
         } else {
-            LOG(WARNING) << __func__ << ": requested audio profile format "
-                         << requestedFormat.toString()
-                         << ", channel mask "
-                         << (requestedChannelMask.has_value()
-                                     ? requestedChannelMask.value().toString()
-                                     : std::string("unspecified"))
-                         << ", sample rate "
-                         << (requestedSampleRate.has_value()
-                                     ? std::to_string(requestedSampleRate.value().value)
-                                     : std::string("unspecified"))
-                         << " is not supported by port " << portId;
+            std::optional<AudioChannelLayout> decidedChannelMask;
+            std::optional<Int> decidedSampleRate;
+            if (const AudioProfile* nearest = findNearestSupportedProfile(
+                        portIt->profiles, requestedFormat, requestedChannelMask,
+                        requestedSampleRate, &decidedChannelMask, &decidedSampleRate)) {
+                out_suggested->format = nearest->format;
+                out_suggested->channelMask = decidedChannelMask;
+                out_suggested->sampleRate = decidedSampleRate;
+                LOG(WARNING) << __func__ << ": requested audio profile format "
+                             << requestedFormat.toString()
+                             << ", channel mask "
+                             << (requestedChannelMask.has_value()
+                                         ? requestedChannelMask.value().toString()
+                                         : std::string("unspecified"))
+                             << ", sample rate "
+                             << (requestedSampleRate.has_value()
+                                         ? std::to_string(requestedSampleRate.value().value)
+                                         : std::string("unspecified"))
+                             << " is not supported by port " << portId
+                             << "; suggesting nearest supported format "
+                             << nearest->format.toString()
+                             << ", channel mask "
+                             << (decidedChannelMask.has_value()
+                                         ? decidedChannelMask.value().toString()
+                                         : std::string("unspecified"))
+                             << ", sample rate "
+                             << (decidedSampleRate.has_value()
+                                         ? std::to_string(decidedSampleRate.value().value)
+                                         : std::string("unspecified"));
+            } else {
+                LOG(WARNING) << __func__ << ": requested audio profile format "
+                             << requestedFormat.toString()
+                             << ", channel mask "
+                             << (requestedChannelMask.has_value()
+                                         ? requestedChannelMask.value().toString()
+                                         : std::string("unspecified"))
+                             << ", sample rate "
+                             << (requestedSampleRate.has_value()
+                                         ? std::to_string(requestedSampleRate.value().value)
+                                         : std::string("unspecified"))
+                             << " is not supported by port " << portId;
+            }
             requestedIsValid = false;
         }
     }
