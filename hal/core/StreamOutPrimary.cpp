@@ -283,6 +283,12 @@ void StreamOutPrimary::resume() {
     }
 
     shutdown_I();
+    if (mTag == Usecase::VOIP_PLAYBACK) {
+        mPlatform.setVoipRxActive(false);
+        if (auto telephony = mContext.getTelephony().lock()) {
+            telephony->onPlaybackClose();
+        }
+    }
     LOG(DEBUG) << __func__ << mLogPrefix;
     return ::android::OK;
 }
@@ -316,6 +322,12 @@ void StreamOutPrimary::resume() {
             if (!mPalHandle) {
                 // configure on first transfer or after stand by
                 configure();
+                if (mPalHandle && mTag == Usecase::VOIP_PLAYBACK) {
+                    mPlatform.setVoipRxActive(true);
+                    if (auto telephony = mContext.getTelephony().lock()) {
+                        telephony->onPlaybackStart(mConnectedDevices);
+                    }
+                }
             }
         }
         if (!mPalHandle) {
@@ -1043,12 +1055,6 @@ void StreamOutPrimary::configure() {
             telephony->CallTranslationManager("",CALL_TRANSLATION_DIR_RX);
         }
     }
-    if (hasOutputVoipRxFlag(mMixPortConfig.flags.value()) ||
-        hasOutputDeepBufferFlag(mMixPortConfig.flags.value())) {
-        if (auto telephony = mContext.getTelephony().lock()) {
-            telephony->onPlaybackStart(mConnectedDevices);
-        }
-    }
     if (mTag == Usecase::HAPTICS_PLAYBACK && mHapticsPalHandle) {
         if (int32_t ret = ::pal_stream_start(this->mHapticsPalHandle); ret) {
             LOG(ERROR) << __func__ << mLogPrefix << " failed to start haptics stream. ret:" << ret;
@@ -1162,15 +1168,8 @@ void StreamOutPrimary::shutdown_I() {
         }
         mHapticsBufSize = 0;
     }
-
     if (mTag == Usecase::VOIP_PLAYBACK && mPalHandle != nullptr) {
         mPlatform.setVoipRxStreamHandle(nullptr);
-    }
-    if (hasOutputVoipRxFlag(mMixPortConfig.flags.value()) ||
-        hasOutputDeepBufferFlag(mMixPortConfig.flags.value())) {
-        if (auto telephony = mContext.getTelephony().lock()) {
-            telephony->onPlaybackClose();
-        }
     }
 
     mIsPaused = false;
