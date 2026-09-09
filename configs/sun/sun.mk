@@ -365,6 +365,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
 vendor.audio.feature.a2dp_offload.enable=true \
 vendor.audio.feature.battery_listener.enable=true \
 vendor.audio.feature.hfp.enable=true \
+vendor.audio.feature.a2dp_sink.enable=true \
 vendor.audio.feature.kpi_optimize.enable=true \
 vendor.audio.feature.dmabuf.cma.memory.enable=false
 
