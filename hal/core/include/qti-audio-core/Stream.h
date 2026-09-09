@@ -511,6 +511,7 @@ struct StreamCommonInterface {
 
     virtual void setStreamMicMute(const bool muted) = 0;
     virtual void setAudioZoomFactor(float const& factor) = 0;
+    virtual ndk::SpAIBinder getStreamCommonBinder() const = 0;
 };
 
 // This is equivalent to automatically generated 'IStreamCommonDelegator' but uses
@@ -628,6 +629,13 @@ class StreamCommonImpl : virtual public StreamCommonInterface, virtual public Dr
     ndk::ScopedAStatus getStreamCommonCommon(
             std::shared_ptr<::aidl::android::hardware::audio::core::IStreamCommon>* _aidl_return)
             override;
+    // Returns the binder token for IStreamCommon without triggering ChildInterface
+    // lazy-init side-effects (setMinSchedulerPolicy / setInheritRt).
+    // Used by StreamWrapper to hold a strong ref that prevents the
+    // StreamCommonDelegator ABBinder from being freed before mStreams cleanup.
+    ndk::SpAIBinder getStreamCommonBinder() const override {
+        return mCommon ? mCommon->asBinder() : ndk::SpAIBinder{};
+    }
     ndk::ScopedAStatus updateMetadataCommon(const Metadata& metadata) override;
     Metadata getMetadataCommon() { return mMetadata; }
 
@@ -843,9 +851,13 @@ ndk::ScopedAStatus createStreamInstance(std::shared_ptr<StreamInOrOut>* result, 
 class StreamWrapper {
   public:
     explicit StreamWrapper(const std::shared_ptr<StreamIn>& streamIn)
-        : mStream(streamIn), mStreamBinder(streamIn->asBinder()) {}
+        : mStream(streamIn),
+          mStreamBinder(streamIn->asBinder()),
+          mStreamCommonBinder(streamIn->getStreamCommonBinder()) {}
     explicit StreamWrapper(const std::shared_ptr<StreamOut>& streamOut)
-        : mStream(streamOut), mStreamBinder(streamOut->asBinder()) {}
+        : mStream(streamOut),
+          mStreamBinder(streamOut->asBinder()),
+          mStreamCommonBinder(streamOut->getStreamCommonBinder()) {}
     ndk::SpAIBinder getBinder() const { return mStreamBinder; }
     bool isStreamOpen() const {
         auto s = mStream.lock();
@@ -880,6 +892,8 @@ class StreamWrapper {
   private:
     std::weak_ptr<StreamCommonInterface> mStream;
     ndk::SpAIBinder mStreamBinder;
+    ndk::SpAIBinder mStreamCommonBinder;  // keeps StreamCommonDelegator ABBinder alive
+                                          // until StreamWrapper is erased from mStreams
 };
 
 class Streams {
