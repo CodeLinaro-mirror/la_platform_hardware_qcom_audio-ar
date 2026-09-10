@@ -586,8 +586,14 @@ constexpr bool isValidAudioMimeType(std::string_view mimeType) noexcept {
 }
 
 bool isValidMetadataVendorExtension(const std::string& tag) noexcept {
-    static const std::regex vendorExtension("VX_[A-Z0-9]{3,}_[_A-Z0-9]+");
-    return std::regex_match(tag.begin(), tag.end(), vendorExtension);
+    // Cap length: an unbounded tag could exploit thread stack/scan cost.
+    constexpr size_t kMaxTagLength = 100;
+    // Per SourceMetadata.tags: prefix "VX_", vendor namespace >= 3 chars.
+    constexpr std::string_view kVendorPrefix = "VX_";
+    constexpr size_t kMinNamespaceLength = 3;
+
+    return tag.size() <= kMaxTagLength && tag.starts_with(kVendorPrefix) &&
+           tag.size() - kVendorPrefix.size() >= kMinNamespaceLength;
 }
 
 bool isValidRecordTrackMetadataTag(const std::string& tag) noexcept {
