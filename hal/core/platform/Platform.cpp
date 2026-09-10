@@ -388,14 +388,9 @@ std::vector<pal_device> Platform::convertToPalDevices(
  */
 std::vector<pal_device> Platform::configureAndFetchPalDevices(
         const AudioPortConfig& mixPortConfig, const Usecase& tag,
-        const std::vector<AudioDevice>& devices, const bool dummyDevice) const {
-    if (devices.empty()) {
-        if (dummyDevice) {
+        const std::vector<AudioDevice>& devices) const {
+    if (devices.empty() || hasNoneDevice(devices)) {
             return {getDefaultDummyDevice(isInputMixPortConfig(mixPortConfig))};
-        } else {
-            LOG(ERROR) << __func__ << " the set devices is empty";
-            return {};
-        }
     }
     auto palDevices = convertToPalDevices(devices);
 

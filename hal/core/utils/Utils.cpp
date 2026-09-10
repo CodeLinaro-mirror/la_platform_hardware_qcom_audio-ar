@@ -350,6 +350,14 @@ bool setParameter(const VString& parcel, VendorParameter& parameter) noexcept {
     return true;
 }
 
+bool isNoneDevice(const AudioDevice& d) noexcept {
+    return d.type.type == AudioDeviceType::NONE;
+}
+
+bool hasNoneDevice(const std::vector<AudioDevice>& devices) noexcept {
+    return std::ranges::any_of(devices, isNoneDevice);
+}
+
 VendorParameter makeVendorParameter(const std::string& id, const std::string& value) {
     VString parcel;
     parcel.value = value;
