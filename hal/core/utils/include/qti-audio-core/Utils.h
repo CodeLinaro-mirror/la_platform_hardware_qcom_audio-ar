@@ -458,4 +458,7 @@ constexpr bool isValidAudioMode(::aidl::android::media::audio::common::AudioMode
 
 ::aidl::android::media::audio::common::AudioUuid stringToUuid(const char* str);
 
+bool isNoneDevice(const ::aidl::android::media::audio::common::AudioDevice&) noexcept;
+bool hasNoneDevice(const std::vector<::aidl::android::media::audio::common::AudioDevice>&) noexcept;
+
 } // namespace qti::audio::core

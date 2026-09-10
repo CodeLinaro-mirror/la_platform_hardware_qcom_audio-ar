@@ -221,8 +221,7 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(MmapBufferDescriptor* d
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
     }
     attr->type = PAL_STREAM_ULTRA_LOW_LATENCY;
-    auto palDevices = mPlatform.configureAndFetchPalDevices(mMixPortConfig, mTag, mConnectedDevices,
-                                                            true /*dummyDevice*/);
+    auto palDevices = mPlatform.configureAndFetchPalDevices(mMixPortConfig, mTag, mConnectedDevices);
 
     /* For MMAP playback usecase, audio framework updates track metadata to AHAL after
      * CreateMmapBuffer(). In case of MMAP playback on BT, device starts well before
