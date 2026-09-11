@@ -21,6 +21,7 @@ LOCAL_CPPFLAGS := \
 LOCAL_SRC_FILES := \
     Platform.cpp \
     AudioUsecase.cpp \
+    DirectAlsaUtils.cpp \
     PlatformUtils.cpp
 
 LOCAL_WHOLE_STATIC_LIBRARIES := libaudio_microphoneinfo_parser
