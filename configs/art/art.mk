@@ -368,8 +368,15 @@ vendor.audio.feature.dmabuf.cma.memory.enable=false
 AUDIO_FEATURE_ENABLED_GKI := true
 BUILD_AUDIO_TECHPACK_SOURCE := true
 
-AUDIO_FEATURE_EAI_VERSION_MAIN := 7
-AUDIO_FEATURE_EAI_VERSION_MINOR := 4
+# eAI Version Configuration
+# Hawi (art) or Maili (pebble) → eAI 7.4 | Mavros (coast) → eAI 7.11
+ifneq ($(filter art pebble, $(TARGET_BOARD_PLATFORM)),)
+  AUDIO_FEATURE_EAI_VERSION_MAIN  := 7
+  AUDIO_FEATURE_EAI_VERSION_MINOR := 4
+else ifneq ($(filter coast, $(TARGET_BOARD_PLATFORM)),)
+  AUDIO_FEATURE_EAI_VERSION_MAIN  := 7
+  AUDIO_FEATURE_EAI_VERSION_MINOR := 11
+endif
 
 include vendor/qcom/opensource/audio-hal/primary-hal/configs/$(TARGET_BOARD_PLATFORM)/audio-properties.mk
 # C2 Audio
