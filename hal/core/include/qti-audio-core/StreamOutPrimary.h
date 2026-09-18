@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <chrono>
+#include <condition_variable>
+
 #include <qti-audio-core/AudioUsecase.h>
 #include <qti-audio-core/HalOffloadEffects.h>
 #include <qti-audio-core/Stream.h>
@@ -202,6 +205,17 @@ class StreamOutPrimary : public StreamOut, public StreamCommonImpl, public Platf
   private:
     int32_t outFlags;
     std::mutex mPalHandleMutex;   /* mutex for palhandle */
+    /*
+     * shutdown_I() can run on a foreign thread (power policy callback, destructor)
+     * while the worker thread is inside pal_stream_write(). These track an in-flight
+     * write so the closing thread waits for it, instead of freeing the PAL stream
+     * under the worker. The write itself is deliberately not serialised.
+     */
+    std::mutex mWriteStateMutex;
+    std::condition_variable mWriteDoneCv;
+    bool mWriteInFlight = false;
+    bool mClosing = false;
+    static constexpr std::chrono::milliseconds kWriteDrainTimeoutMs{500};
     std::string mLogPrefix = "";
     bool isHwVolumeSupported();
     ndk::ScopedAStatus applyVolume();

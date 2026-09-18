@@ -392,6 +392,26 @@ int64_t StreamInPrimary::GetSourceLatency() {
         return startMMAP();
     }
 
+    /*
+     * Publish this read as in-flight and take a local copy of the handle, so that a
+     * concurrent shutdown_I() on another thread waits for the read to finish rather
+     * than closing the PAL stream while it is still being dereferenced. Both must
+     * happen under one lock, otherwise the close could complete between them and
+     * leave palHandle dangling. The pal_stream_read() calls further down stay outside
+     * the lock: a read is long running and serialising it would stall every other
+     * command on this stream.
+     */
+    pal_stream_handle_t* palHandle = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(mReadStateMutex);
+        if (mClosing || !mPalHandle) {
+            LOG(WARNING) << __func__ << mLogPrefix << ": stream is closing, skipping read";
+            return ::android::INVALID_OPERATION;
+        }
+        palHandle = mPalHandle;
+        mReadInFlight = true;
+    }
+
     pal_buffer palBuffer{};
     palBuffer.buffer = static_cast<uint8_t*>(buffer);
     palBuffer.size = frameCount * mFrameSizeBytes;
@@ -404,6 +424,11 @@ int64_t StreamInPrimary::GetSourceLatency() {
     palBuffer.ts = (struct timespec *) calloc(1, 1 * sizeof(struct timespec));
     if (!palBuffer.ts) {
         LOG(ERROR) << "calloc failed for size: " << sizeof(struct timespec) << "for palBuffer.ts";
+        {
+            std::lock_guard<std::mutex> guard(mReadStateMutex);
+            mReadInFlight = false;
+        }
+        mReadDoneCv.notify_all();
         return ::android::NO_MEMORY;
     }
 #endif
@@ -411,7 +436,7 @@ int64_t StreamInPrimary::GetSourceLatency() {
     LOG(VERBOSE) << __func__ << mLogPrefix << ": framecount " << frameCount << " mFrameSizeBytes "
                  << mFrameSizeBytes;
 #endif
-    int32_t bytesRead = ::pal_stream_read(mPalHandle, &palBuffer);
+    int32_t bytesRead = ::pal_stream_read(palHandle, &palBuffer);
     /* AudioFlinger will call Pause/flush and read again upon receiving 0 bytes.
      * This results VA buffering stop in PAL. Add retry mechanism to get valid data
      * for HOTWORD read stream
@@ -420,7 +445,7 @@ int64_t StreamInPrimary::GetSourceLatency() {
         if (bytesRead == 0) {
             int32_t retryCnt = 0;
             do {
-                bytesRead = ::pal_stream_read(mPalHandle, &palBuffer);
+                bytesRead = ::pal_stream_read(palHandle, &palBuffer);
             } while (bytesRead == 0 && ++retryCnt < READ_RETRY_COUNT);
         } else {
             /* Send silence buffer to let app know to stop capture session.
@@ -429,7 +454,20 @@ int64_t StreamInPrimary::GetSourceLatency() {
             memset(palBuffer.buffer, 0, palBuffer.size);
             bytesRead = palBuffer.size;
         }
-    } else if (bytesRead < 0) {
+    }
+
+    /*
+     * Released before any path that can reach shutdown_I() on this thread, such as
+     * onReadError() below, otherwise the wait in shutdown_I() would deadlock on a
+     * read this same thread is reporting as in-flight.
+     */
+    {
+        std::lock_guard<std::mutex> guard(mReadStateMutex);
+        mReadInFlight = false;
+    }
+    mReadDoneCv.notify_all();
+
+    if (bytesRead < 0 && mTag != Usecase::HOTWORD_RECORD) {
         LOG(ERROR) << __func__ << mLogPrefix << " read failed, ret:" << std::to_string(bytesRead);
         return ::android::NOT_ENOUGH_DATA;
     }
@@ -962,6 +1000,21 @@ void StreamInPrimary::shutdown_I() {
     if (mTag == Usecase::MMAP_RECORD) {
         std::get<MMapRecord>(mExt).setPalHandle(nullptr);
     }
+    /*
+     * Callers include the power policy callback and the destructor, neither of which
+     * runs on this stream's worker thread and neither of which stops that worker
+     * first. Block further reads and drain any in-flight one before closing, so the
+     * worker cannot be left dereferencing a PAL stream that has been freed.
+     */
+    {
+        std::unique_lock<std::mutex> guard(mReadStateMutex);
+        mClosing = true;
+        if (!mReadDoneCv.wait_for(guard, kReadDrainTimeoutMs,
+                                  [this]() { return !mReadInFlight; })) {
+            LOG(ERROR) << __func__ << mLogPrefix
+                       << ": timed out draining in-flight read, closing anyway";
+        }
+    }
     mPalHandleMutex.lock();
     LOG(DEBUG) << " stream handle: " << mPalHandle;
     mEffectsApplied = true;
@@ -975,6 +1028,11 @@ void StreamInPrimary::shutdown_I() {
     }
     mPalHandle = nullptr;
     mPalHandleMutex.unlock();
+    /* Cleared so a later burst can reconfigure and reuse this stream after standby. */
+    {
+        std::lock_guard<std::mutex> guard(mReadStateMutex);
+        mClosing = false;
+    }
 }
 
 ::android::status_t StreamInPrimary::burstZero() {

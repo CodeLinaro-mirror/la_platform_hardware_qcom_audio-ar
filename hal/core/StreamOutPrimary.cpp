@@ -595,6 +595,28 @@ void StreamOutPrimary::resume() {
         *actualFrameCount = 0;
         return burstZero();
     }
+
+    /*
+     * Publish this write as in-flight and take a local copy of the handle under one
+     * lock, so that a concurrent shutdown_I() on another thread waits for the write
+     * to finish rather than closing the PAL stream while it is still being
+     * dereferenced. Both must happen under the same lock, otherwise the close could
+     * complete between them and leave palHandle dangling. The write calls below stay
+     * outside the lock: a write is long running and serialising it would stall every
+     * other command on this stream. The helpers use mPalHandle/mHapticsPalHandle
+     * directly, which stay valid because the in-flight marker holds off the close.
+     */
+    pal_stream_handle_t* palHandle = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(mWriteStateMutex);
+        if (mClosing || !mPalHandle) {
+            LOG(WARNING) << __func__ << mLogPrefix << ": stream is closing, skipping write";
+            return ::android::INVALID_OPERATION;
+        }
+        palHandle = mPalHandle;
+        mWriteInFlight = true;
+    }
+
     pal_buffer palBuffer{};
     palBuffer.buffer = static_cast<uint8_t*>(buffer);
     palBuffer.size = frameCount * mFrameSizeBytes;
@@ -605,8 +627,20 @@ void StreamOutPrimary::resume() {
     } else if (mTag == Usecase::HAPTICS_PLAYBACK && mHapticsPalHandle) {
         bytesWritten = hapticsWrite(buffer, frameCount);
     } else {
-        bytesWritten = ::pal_stream_write(mPalHandle, &palBuffer);
+        bytesWritten = ::pal_stream_write(palHandle, &palBuffer);
     }
+
+    /*
+     * Released before any path that can reach shutdown_I() on this thread, such as
+     * onWriteError() below, otherwise the wait in shutdown_I() would deadlock on a
+     * write this same thread is reporting as in-flight.
+     */
+    {
+        std::lock_guard<std::mutex> guard(mWriteStateMutex);
+        mWriteInFlight = false;
+    }
+    mWriteDoneCv.notify_all();
+
     if (bytesWritten < 0) {
         LOG(ERROR) << __func__ << mLogPrefix << " write failed, ret: " << bytesWritten;
        *actualFrameCount = frameCount;
@@ -1608,6 +1642,21 @@ void StreamOutPrimary::shutdown_I() {
     }
 
     if (karaoke) mAudExt.mKarokeExtension->karaoke_stop();
+    /*
+     * Callers include the power policy callback and the destructor, neither of which
+     * runs on this stream's worker thread and neither of which stops that worker
+     * first. Block further writes and drain any in-flight one before closing, so the
+     * worker cannot be left dereferencing a PAL stream that has been freed.
+     */
+    {
+        std::unique_lock<std::mutex> guard(mWriteStateMutex);
+        mClosing = true;
+        if (!mWriteDoneCv.wait_for(guard, kWriteDrainTimeoutMs,
+                                   [this]() { return !mWriteInFlight; })) {
+            LOG(ERROR) << __func__ << mLogPrefix
+                       << ": timed out draining in-flight write, closing anyway";
+        }
+    }
     mPalHandleMutex.lock();
     if (mPalHandle != nullptr) {
         enableOffloadEffects(false);
@@ -1628,6 +1677,11 @@ void StreamOutPrimary::shutdown_I() {
     mPalHandle = nullptr;
     mPalHandleMutex.unlock();
     mHapticsPalHandle = nullptr;
+    /* Cleared so a later burst can reconfigure and reuse this stream after standby. */
+    {
+        std::lock_guard<std::mutex> guard(mWriteStateMutex);
+        mClosing = false;
+    }
     LOG(VERBOSE) << __func__ << mLogPrefix;
 }
 
