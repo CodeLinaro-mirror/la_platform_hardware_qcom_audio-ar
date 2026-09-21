@@ -445,6 +445,7 @@ bool Telephony::isUsbDeviceConnected(const AudioDevice& usbDevice) {
 }
 
 void Telephony::resetDevices(const bool resetRx) {
+    LOG(VERBOSE) << __func__;
     std::scoped_lock lock{mLock};
     auto noneDevice = AudioDevice{.type.type = AudioDeviceType::NONE};
     if (resetRx) { /* for Rx patch reset */
@@ -459,12 +460,14 @@ void Telephony::resetDevices(const bool resetRx) {
         if (mTxDevice == noneDevice) {
             return;
         }
+        if (mRxDevice != noneDevice) {
+            LOG(WARNING) << __func__ << ": ignore none device for Tx alone";
+            return;
+        }
         mTxDevice = noneDevice;
         /* as a policy, when Tx is none, we choose Rx to be existing */
         updateDevices();
     }
-
-    LOG(VERBOSE) << __func__;
 }
 
 void Telephony::setDevices(const std::vector<AudioDevice>& devices, const bool updateRx) {
