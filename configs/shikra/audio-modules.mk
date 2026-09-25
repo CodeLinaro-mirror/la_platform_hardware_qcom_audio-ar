@@ -49,11 +49,14 @@ endif
 #PAL Stream Modules
 AUDIO_PAL += libstream_pcm
 AUDIO_PAL += libstream_soundtrigger
+AUDIO_PAL += libstream_compress
 #PAL Sessions Modules
 AUDIO_PAL += libsession_agm
 AUDIO_PAL += libsession_pcm
 AUDIO_PAL += libsession_pcm_config
 AUDIO_PAL += libsession_config_utils
+AUDIO_PAL += libsession_compress
+AUDIO_PAL += libsession_compress_config
 #PAL Device Modules
 AUDIO_PAL += libdev_ec_ref
 AUDIO_PAL += libdev_ext_ec
