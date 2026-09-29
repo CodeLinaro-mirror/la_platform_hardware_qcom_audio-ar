@@ -239,10 +239,9 @@ class LowLatencyPlayback : public UsecaseConfig<LowLatencyPlayback> {
 
 class MediaPlayback : public UsecaseConfig<MediaPlayback> {
   public:
-    // Need to recheck period count
     constexpr static size_t kPeriodCount = 8;
     constexpr static size_t kPlatformDelayMs = 29;
-    constexpr static size_t kPeriodDurationMs = 40;
+    constexpr static size_t kPeriodDurationMs = 10;
     constexpr static size_t kPeriodSize = kPeriodDurationMs * DEFAULT_SAMPLE_RATE /1000;
 
     static size_t getFrameCount(
