@@ -120,6 +120,7 @@ using ::android::frameworks::automotive::vhal::VhalClientResult;
 using ::android::frameworks::automotive::vhal::IHalPropValue;
 using ::aidl::android::hardware::automotive::vehicle::RawPropValues;
 using namespace ::qti::audio::oem::config;
+std::mutex gsp_palHandleMutex;
 
 #ifdef ENABLE_VHAL_TEST_WITH_KITCHENSINK
 const VehicleProperty SpeedpropertyId = VehicleProperty::HVAC_TEMPERATURE_SET;
@@ -151,6 +152,7 @@ void open_stream() {
     struct pal_channel_info ch_info;
     uint32_t ret = 0;
 
+    gsp_palHandleMutex.lock();
     ch_info.channels = 1;
     ch_info.ch_map[0] = PAL_CHMAP_CHANNEL_FL;
     stream_dl_attr.type = PAL_STREAM_PLAYBACK_BUS;
@@ -161,7 +163,7 @@ void open_stream() {
     stream_dl_attr.out_media_config.ch_info = ch_info;
     stream_dl_attr.out_media_config.aud_fmt_id = PAL_AUDIO_FMT_PCM_S16_LE;
 
-    devices[0].id = PAL_DEVICE_OUT_SPEAKER;;
+    devices[0].id = PAL_DEVICE_OUT_SPEAKER;
     devices[0].config.sample_rate = 48000;
     devices[0].config.bit_width = 16;
     devices[0].config.ch_info = ch_info;
@@ -175,6 +177,7 @@ void open_stream() {
 
         if(ret) {
             LOG(ERROR) << " Stream open Failed " << __func__;
+            gsp_palHandleMutex.unlock();
             return;
         }
 
@@ -192,16 +195,19 @@ void open_stream() {
             gsp_palHandle = NULL ;
         }
     }
+    gsp_palHandleMutex.unlock();
     return;
 }
 
 // Close the Dummy Stream
 void close_stream()
 {
+    gsp_palHandleMutex.lock();
     if (gsp_palHandle) {
         pal_stream_close(gsp_palHandle);
         gsp_palHandle = NULL;
     }
+    gsp_palHandleMutex.unlock();
 }
 
 // Helper to subscribe to VHal notifications
