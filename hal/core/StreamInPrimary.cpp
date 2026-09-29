@@ -531,7 +531,6 @@ void StreamInPrimary::shutdown() {
     const int64_t monoNowNs = (static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec);
 
     if (palReadAtNs <= 0 || monoNowNs <= 0) {
-        reply->observable.frames = -1;
         reply->observable.timeNs = -1;
         return ::android::OK;
     }
