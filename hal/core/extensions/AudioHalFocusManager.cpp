@@ -154,7 +154,7 @@ namespace qti::audio::core {
 
     bool AudioFocusService::checkIfExists(StreamType usage1,
                                             StreamType usage2) {
-        auto config = AudioFocusService::configuration;
+        const auto& config = AudioFocusService::configuration;
         auto highPriority = config.find(usage1);
         if (highPriority != config.end()) {
             auto lowerPriority = highPriority->second.find(usage2);
@@ -615,8 +615,9 @@ namespace qti::audio::core {
             if (checkIfExists(usage2, usage1) && reasonsMap.count(usage2)) {
                 if (isExternalGain) {
                     gain = registeredFocusCallbacks[duckingFocusId].gain;
-                } else if (configuration[usage2][usage1].vol_override){
-                    ParseParams params = configuration[usage2][usage1];
+                } else if (auto config = configuration.find(usage2);
+                            config != configuration.end() && config->second.count(usage1) && config->second.at(usage1).vol_override) {
+                    const auto& params = config->second.at(usage1);
                     gain = params.gain;
                 } else { /*read attenuation target from SO*/
                     ::qti::audio::oem::config::AudioConfigType
