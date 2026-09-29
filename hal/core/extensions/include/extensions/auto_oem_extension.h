@@ -84,7 +84,7 @@ int set_vehicle_speed(int32_t);
 int set_fan_speed(int32_t);
 void update_fan_speed_pal_param(param_type2_t *);
 void update_vehicle_speed_pal_param(struct param_type2_t *);
-int set_oem_audio_source_params(struct str_parms *);
+int set_oem_audio_source_params(const char *);
 int find_source_type(struct str_parms *);
 int oem_pal_param_update(const std::string&);
 void update_audiosourcedata(struct pal_awx_source_data*);

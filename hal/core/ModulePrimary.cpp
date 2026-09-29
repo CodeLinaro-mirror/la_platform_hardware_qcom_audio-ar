@@ -748,7 +748,7 @@ int ModulePrimary::getMedia_volume() {
             if (!parms) {
                 return ::android::BAD_VALUE;
             }
-            mAudExt.audio_extn_set_parameters(parms);
+            mAudExt.mHalExtension->carplay_set_parameters(parms);
         }
     } else if (param.id == CarPlayVendorParameterExt::CARPLAY_VOCODER_SAMPLERATE) {
         std::string VocoderSampleRate;
@@ -772,7 +772,7 @@ int ModulePrimary::getMedia_volume() {
             if (!parms) {
                 return ::android::BAD_VALUE;
             }
-            mAudExt.audio_extn_set_parameters(parms);
+            mAudExt.mHalExtension->carplay_set_parameters(parms);
         }
     } else if (param.id == CarPlayVendorParameterExt::CARPLAY_TYPE) {
         auto p = extractParameter<CarPlayVendorParameterExt, Tag::type,
@@ -791,7 +791,7 @@ int ModulePrimary::getMedia_volume() {
             if (!parms) {
                 return ::android::BAD_VALUE;
             }
-            mAudExt.audio_extn_set_parameters(parms);
+            mAudExt.mHalExtension->carplay_set_parameters(parms);
         }
     } else if (param.id == CarPlayVendorParameterExt::CARPLAY_TRANSPORT) {
         std:: string connection_type;
@@ -821,7 +821,7 @@ int ModulePrimary::getMedia_volume() {
             if (!parms) {
                 return ::android::BAD_VALUE;
             }
-            mAudExt.audio_extn_set_parameters(parms);
+            mAudExt.mHalExtension->carplay_set_parameters(parms);
         }
     } else if (param.id == CarPlayVendorParameterExt::CARPLAY_DUCK) {
         FocusInfo focusInfo = {};
@@ -1031,7 +1031,7 @@ std::vector<AudioGainConfigInfo> ModulePrimary::getAudioGainConfigsForSinks() {
                 if (!parms) {
                     return ::android::BAD_VALUE;
                 }
-                mAudExt.audio_extn_set_parameters(parms);
+                mAudExt.mAutoOemExtension->audio_extn_autooem_set_parameters(parms);
             }
         }
         LOG(DEBUG) << __func__ << " Balance "<< value;
@@ -1057,7 +1057,7 @@ std::vector<AudioGainConfigInfo> ModulePrimary::getAudioGainConfigsForSinks() {
                 if (!parms) {
                     return ::android::BAD_VALUE;
                 }
-                mAudExt.audio_extn_set_parameters(parms);
+                mAudExt.mAutoOemExtension->audio_extn_autooem_set_parameters(parms);
             }
         }
         LOG(DEBUG) << __func__ << " Fader "<< value;
@@ -1103,7 +1103,7 @@ void ModulePrimary::onsetRadioVendorParameter(const std::vector<::aidl::android:
             if (!parms) {
                 return ::android::BAD_VALUE;
             }
-            mAudExt.audio_extn_set_parameters(parms);
+            mAudExt.mAutoOemExtension->audio_extn_autooem_set_parameters(parms);
         }
     } else {
         LOG(ERROR) << __func__ << ": Unknown parameter id " << param.id.c_str();
