@@ -131,8 +131,9 @@ ndk::ScopedAStatus BluetoothA2dp::isEnabled(bool* _aidl_return) {
 
 ndk::ScopedAStatus BluetoothA2dp::setEnabled(bool in_enabled) {
     mEnabled = in_enabled;
-    mEnabled == true ? mPlatform.setBluetoothParameters("A2dpSuspended=false")
-                     : mPlatform.setBluetoothParameters("A2dpSuspended=true");
+    if(!mPlatform.isScoManagedByAudio()) {
+        mPlatform.doA2DPsuspend(!mEnabled);
+    }
     LOG(DEBUG) << __func__ << ": " << mEnabled;
     return ndk::ScopedAStatus::ok();
 }
@@ -146,8 +147,7 @@ ndk::ScopedAStatus BluetoothA2dp::supportsOffloadReconfiguration(bool* _aidl_ret
 }
 
 ndk::ScopedAStatus BluetoothA2dp::reconfigureOffload(
-        const std::vector<::aidl::android::hardware::audio::core::VendorParameter>& in_parameters
-                __unused) {
+        const std::vector<VendorParameter>& in_parameters) {
     LOG(DEBUG) << __func__ << ": " << ::android::internal::ToString(in_parameters);
     mPlatform.reconfigureA2DP();
     return ndk::ScopedAStatus::ok();
@@ -173,9 +173,8 @@ ndk::ScopedAStatus BluetoothLe::supportsOffloadReconfiguration(bool* _aidl_retur
 }
 
 ndk::ScopedAStatus BluetoothLe::reconfigureOffload(
-        const std::vector<::aidl::android::hardware::audio::core::VendorParameter>& in_parameters
-                __unused) {
-    LOG(DEBUG) << __func__ << ": " << ::android::internal::ToString(in_parameters);
+        const std::vector<VendorParameter>& in_parameters) {
+    LOG(DEBUG) << __func__ << ": ignored" << ::android::internal::ToString(in_parameters);
     return ndk::ScopedAStatus::ok();
 }
 

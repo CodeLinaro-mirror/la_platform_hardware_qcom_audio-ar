@@ -985,6 +985,24 @@ void Platform::doBleSuspend(const bool suspend) noexcept {
     LOG_IF(INFO, isOk) << __func__ << ": BLE status: " << (suspend ? "suspended" : "resumed");
 }
 
+bool Platform::doA2DPsuspend(const bool suspend) noexcept {
+    pal_param_bta2dp_t param_bt_a2dp;
+    param_bt_a2dp.is_suspend_setparam = true;
+    param_bt_a2dp.a2dp_suspended = suspend;
+    param_bt_a2dp.dev_id = PAL_DEVICE_OUT_BLUETOOTH_A2DP;
+
+    param_bt_a2dp.is_in_call = (mCallMode != AUDIO_MODE_NORMAL);
+    std::unique_lock<std::mutex> guard(AudioExtension::reconfig_wait_mutex_);
+    if (int32_t ret = pal_set_param(PAL_PARAM_ID_BT_A2DP_SUSPENDED, (void*)&param_bt_a2dp,
+                                    sizeof(pal_param_bta2dp_t));
+        ret) {
+        LOG(ERROR) << __func__ << "PAL_PARAM_ID_BT_A2DP_SUSPENDED failed!!";
+        return false;
+    }
+    LOG(VERBOSE) << __func__ << suspend;
+    return true;
+}
+
 bool Platform::setBluetoothParameters(const char* kvpairs) {
     if (mIsScoManagedbyAudio) {
         LOG(INFO) << __func__ << ": sco managed by audio: hence ignored ";
@@ -995,25 +1013,6 @@ bool Platform::setBluetoothParameters(const char* kvpairs) {
     char value[256];
     LOG(VERBOSE) << __func__ << "kvpairs " << kvpairs;
     parms = str_parms_create_str(kvpairs);
-    ret = str_parms_get_str(parms, "A2dpSuspended", value, sizeof(value));
-    if (ret >= 0) {
-        pal_param_bta2dp_t param_bt_a2dp;
-        param_bt_a2dp.is_suspend_setparam = true;
-
-        if (strncmp(value, "true", 4) == 0)
-            param_bt_a2dp.a2dp_suspended = true;
-        else
-            param_bt_a2dp.a2dp_suspended = false;
-
-        param_bt_a2dp.dev_id = PAL_DEVICE_OUT_BLUETOOTH_A2DP;
-
-        param_bt_a2dp.is_in_call = (mCallMode != AUDIO_MODE_NORMAL);
-
-        LOG(VERBOSE) << __func__ << " BT A2DP Suspended = " << value;
-        std::unique_lock<std::mutex> guard(AudioExtension::reconfig_wait_mutex_);
-        ret = pal_set_param(PAL_PARAM_ID_BT_A2DP_SUSPENDED, (void*)&param_bt_a2dp,
-                            sizeof(pal_param_bta2dp_t));
-    }
     ret = str_parms_get_str(parms, "TwsChannelConfig", value, sizeof(value));
     if (ret >= 0) {
         pal_param_bta2dp_t param_bt_a2dp;

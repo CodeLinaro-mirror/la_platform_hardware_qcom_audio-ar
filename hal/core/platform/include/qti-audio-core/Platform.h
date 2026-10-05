@@ -111,6 +111,7 @@ class Platform {
     bool setParameter(const std::string& key, const std::string& value);
     void reconfigureA2DP() noexcept;
     void doBleSuspend(const bool suspend) noexcept;
+    bool doA2DPsuspend(const bool suspend) noexcept;
     bool setBluetoothParameters(const char* kvpairs);
     bool setVendorParameters(
             const std::vector<::aidl::android::hardware::audio::core::VendorParameter>&
