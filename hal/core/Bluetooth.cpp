@@ -149,7 +149,13 @@ ndk::ScopedAStatus BluetoothA2dp::supportsOffloadReconfiguration(bool* _aidl_ret
 ndk::ScopedAStatus BluetoothA2dp::reconfigureOffload(
         const std::vector<VendorParameter>& in_parameters) {
     LOG(DEBUG) << __func__ << ": " << ::android::internal::ToString(in_parameters);
-    mPlatform.reconfigureA2DP();
+    // mPlatform.reconfigureA2DP();
+    /**
+     * Todo
+     * Fix above broken reconfigureA2DP due to one of Subgraph not getting GSL STOP
+     */
+    mPlatform.doA2DPsuspend(true);
+    mPlatform.doA2DPsuspend(false);
     return ndk::ScopedAStatus::ok();
 }
 
