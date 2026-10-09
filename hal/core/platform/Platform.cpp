@@ -287,6 +287,14 @@ pal_stream_handle_t* Platform::getVoipTxStreamHandle() const {
     return mVoipTxPalHandle;
 }
 
+void Platform::setVoipRxActive(bool active) {
+    mVoipRxActive = active;
+}
+
+bool Platform::isVoipRxActive() const {
+    return mVoipRxActive.load();
+}
+
 bool Platform::updateScreenState(const bool isTurnedOn) noexcept {
     mIsScreenTurnedOn = isTurnedOn;
     pal_param_screen_state_t screenState{.screen_state = mIsScreenTurnedOn};

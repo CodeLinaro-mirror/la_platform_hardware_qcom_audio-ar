@@ -1088,10 +1088,10 @@ void Telephony::configureVoiceNsRxConfigMode() {
 }
 
 void Telephony::updateVoipConcurrentState() {
-    const bool voipRxActive = (mPlatform.getVoipRxStreamHandle() != nullptr);
-    const bool voipTxActive = (mPlatform.getVoipTxStreamHandle() != nullptr);
+    const bool voipRxActive = mPlatform.isVoipRxActive();
+
     if (voipRxActive) {
-       // VOIP RX stream exists: use its device, enable concurrent
+        // VOIP RX stream exists: use its device, enable concurrent
         if (auto voipRxStream = mVoipStreamWptr.lock()) {
             const auto& devices = voipRxStream->getConnectedDevices();
             if (!devices.empty() && isValidDevice(devices[0])) {
@@ -1100,17 +1100,14 @@ void Telephony::updateVoipConcurrentState() {
                 mTxDevice = getMatchingTxDevice(mRxDevice);
                 LOG(VERBOSE) << __func__ << ": voip rx active, concurrent=true, device: "
                           << devices[0].toString();
-                return;
+            } else {
+                LOG(VERBOSE) << __func__ << ": voip rx active but device unavailable, keep current state";
             }
+        } else {
+            LOG(VERBOSE) << __func__ << ": voip stream/device unavailable, keep current state";
         }
-    }
-    if (voipTxActive) {
-        // VOIP TX exists but no RX: keep current device, enable concurrent
-        mHasConcurrentPlayback = true;
-        LOG(VERBOSE) << __func__ << ": voip tx only, concurrent=true, device unchanged: "
-                 << mRxDevice.toString();
     } else {
-        // No VOIP streams: use mCrsDeviceFromParameter, disable concurrent
+        // No VOIP RX stream: use mCrsDeviceFromParameter, disable concurrent
         mHasConcurrentPlayback = false;
         mRxDevice = mCrsDeviceFromParameter;
         mTxDevice = getMatchingTxDevice(mRxDevice);
@@ -1765,8 +1762,7 @@ void Telephony::updateDevices() {
     if (mSetUpdates.mIsCrsCall) {
         if (mRxDevice.type.type != AudioDeviceType::OUT_SPEAKER &&
             mRxDevice.type.type != AudioDeviceType::OUT_SPEAKER_EARPIECE) {
-            pal_stream_handle_t* voipRxHandle = mPlatform.getVoipRxStreamHandle();
-            if (voipRxHandle != nullptr) {
+            if (mPlatform.isVoipRxActive() && isValidDevice(mRxDevice)) {
                 mHasConcurrentPlayback = true;
             }
             startCrsLoopback();
