@@ -172,8 +172,9 @@ constexpr size_t getChannelCount(
             return __builtin_popcount(layout.get<Tag::layoutMask>() & mask);
         case Tag::voiceMask:
             return __builtin_popcount(layout.get<Tag::voiceMask>() & mask);
+        default:
+            return 0;
     }
-    return 0;
 }
 
 constexpr size_t getFrameSizeInBytes(
