@@ -1,6 +1,5 @@
 /*
- * Changes from Qualcomm Innovation Center are provided under the following license:
- * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 #pragma once
@@ -48,12 +47,14 @@ static std::string kBluetoothIpcLibrary = "/vendor/lib/btaudio_offload_if.so";
 #endif
 static std::string kBatteryListenerLibrary = std::string("libbatterylistener.so");
 static std::string kHfpLibrary = "libhfp_pal.so";
+static std::string kBtSinkLibrary = "libbtsink_pal.so";
 static std::string kFmLibrary = "libfmpal.so";
 static std::string kKarokeLibrary = "dummy.so"; // TODO
 static std::string kGefLibrary = "libqtigefar.so";
 
 static std::string kBatteryListenerProperty = "vendor.audio.feature.battery_listener.enable";
 static std::string kHfpProperty = "vendor.audio.feature.hfp.enable";
+static std::string kBtSinkProperty = "vendor.audio.feature.a2dp_sink.enable";
 static std::string kBluetoothProperty = "vendor.audio.feature.a2dp_offload.enable";
 
 const std::map<tSESSION_TYPE, pal_device_id_t> SessionTypePalDevMap{
@@ -171,6 +172,16 @@ class HfpExtension : public AudioExtensionBase {
     bool micMute;
 };
 
+class BtSinkExtension : public AudioExtensionBase {
+  public:
+    BtSinkExtension();
+    ~BtSinkExtension();
+    void audio_extn_btsink_set_parameters(struct str_parms* params);
+
+  private:
+    set_parameters_t btsink_set_parameters;
+};
+
 class FmExtension : public AudioExtensionBase {
   public:
     FmExtension();
@@ -231,6 +242,7 @@ class AudioExtension {
             std::make_unique<BatteryListenerExtension>();
     std::unique_ptr<A2dpExtension> mA2dpExtension = std::make_unique<A2dpExtension>();
     std::unique_ptr<HfpExtension> mHfpExtension = std::make_unique<HfpExtension>();
+    std::unique_ptr<BtSinkExtension> mBtSinkExtension = std::make_unique<BtSinkExtension>();
     std::unique_ptr<FmExtension> mFmExtension = std::make_unique<FmExtension>();
     std::unique_ptr<KarokeExtension> mKarokeExtension = std::make_unique<KarokeExtension>();
     std::unique_ptr<GefExtension> mGefExtension = std::make_unique<GefExtension>();
