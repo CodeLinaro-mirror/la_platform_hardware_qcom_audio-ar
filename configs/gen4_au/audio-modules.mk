@@ -90,6 +90,10 @@ AUDIO_PAL += libdev_ultrasound
 AUDIO_PAL += libdev_usb
 AUDIO_PAL += libdev_hfpuplink
 AUDIO_PAL += libdev_hfpdownlink
+ifeq (,$(filter gen4_gvm_gy, $(TARGET_BOARD_PLATFORM)$(TARGET_BOARD_SUFFIX)))
+AUDIO_PAL += libvui_intf
+AUDIO_PAL += libvui_dmgr_client
+endif
 
 AUDIO_ACDB := workspaceFileXml.qwsp
 AUDIO_ACDB += acdb_cal.acdb
