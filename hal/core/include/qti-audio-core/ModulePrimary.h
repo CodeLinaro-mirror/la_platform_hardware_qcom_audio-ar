@@ -112,7 +112,7 @@ class ModulePrimary : public Module {
             std::shared_ptr<StreamOut>* result, std::vector<AudioDevice> AudioDevices) override;
     std::vector<::aidl::android::media::audio::common::AudioProfile> getDynamicProfiles(
             const ::aidl::android::media::audio::common::AudioPort& audioPort) override;
-    void onNewPatchCreation(
+    virtual void onNewPatchCreation(
             const std::vector<::aidl::android::media::audio::common::AudioPortConfig*>& sources,
             const std::vector<::aidl::android::media::audio::common::AudioPortConfig*>& sinks,
             ::aidl::android::hardware::audio::core::AudioPatch& newPatch) override;
