@@ -58,8 +58,12 @@ LOCAL_SHARED_LIBRARIES := \
 ifneq (,$(filter 17 CinnamonBun,$(PLATFORM_VERSION)))
 LOCAL_SHARED_LIBRARIES += \
     android.media.audio.common.types-V5-ndk \
-    android.hardware.audio.core-V4-ndk \
-    android.hardware.audio.common-V5-ndk
+    android.hardware.audio.core-V4-ndk
+
+LOCAL_WHOLE_STATIC_LIBRARIES += \
+    android.hardware.audio.common-V5-ndk.vendor
+
+LOCAL_LDFLAGS += -Wl,-Bsymbolic
 else
 LOCAL_SHARED_LIBRARIES += \
     $(LATEST_ANDROID_MEDIA_AUDIO_COMMON_TYPES) \
