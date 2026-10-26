@@ -15,6 +15,7 @@
 #include <qti-audio-core/StreamOutPrimary.h>
 #include <qti-audio/PlatformConverter.h>
 #include <qti-audio-core/Parameters.h>
+#include <cutils/properties.h>
 
 using aidl::android::hardware::audio::common::AudioOffloadMetadata;
 using aidl::android::hardware::audio::common::SinkMetadata;
@@ -48,23 +49,84 @@ static bool karaoke = false;
 namespace qti::audio::core {
 
 std::mutex StreamOutPrimary::sourceMetadata_mutex_;
+/* StreamOutPrimary supports two construction paths:
 
-StreamOutPrimary::StreamOutPrimary(StreamContext&& context, const SourceMetadata& sourceMetadata,
-                                   const std::optional<AudioOffloadInfo>& offloadInfo,
-                                   std::vector<AudioDevice> audioDevices)
+ 1) An explicit, dependency-injected constructor where the caller provides
+    the usecase tag, AudioExtension, and HalOffloadEffects. This enables
+    better testability, policy-driven stream creation, and avoids reliance
+    on singletons.
+
+ 2) A convenience constructor that auto-derives the usecase from the mix
+    port config and audio devices, and relies on singleton instances.
+    This preserves legacy behavior and simplifies existing call sites.
+*/
+// Explicit constructor: usecase and dependencies are provided by the caller.
+StreamOutPrimary::StreamOutPrimary(
+        StreamContext&& context,
+        const SourceMetadata& sourceMetadata,
+        const std::optional<AudioOffloadInfo>& offloadInfo,
+        std::vector<AudioDevice> audioDevices,
+        AudioExtension& audExt,
+        const Usecase tag,
+        HalOffloadEffects& halEffects)
     : StreamOut(std::move(context), offloadInfo),
       StreamCommonImpl(&(StreamOut::mContext), sourceMetadata),
-      mTag(getUsecaseTag(getContext().getMixPortConfig(), audioDevices)),
+
+      // ---- exactly matches class member order ----
+      mAudioDevices(std::move(audioDevices)),
+      mBytesWritten(0),
+      mMuted(false),
+
+      mTag(tag),
       mTagName(getName(mTag)),
       mFrameSizeBytes(getContext().getFrameSize()),
+
       mPlaybackRate(sDefaultPlaybackRate),
-      mMixPortConfig(getContext().getMixPortConfig()) {
+
+      mPlatform(Platform::getInstance()),
+      mMixPortConfig(getContext().getMixPortConfig()),
+      mHalEffects(halEffects),
+      mAudExt(audExt)
+{
+    initParams();
+}
+// Convenience constructor: auto-detects usecase and uses singleton dependencies.
+StreamOutPrimary::StreamOutPrimary(
+        StreamContext&& context,
+        const SourceMetadata& sourceMetadata,
+        const std::optional<AudioOffloadInfo>& offloadInfo,
+        std::vector<AudioDevice> audioDevices)
+    : StreamOut(std::move(context), offloadInfo),
+      StreamCommonImpl(&(StreamOut::mContext), sourceMetadata),
+
+      // ---- exactly matches class member order ----
+      mAudioDevices(std::move(audioDevices)),
+      mBytesWritten(0),
+      mMuted(false),
+
+      mTag(getUsecaseTag(getContext().getMixPortConfig(), mAudioDevices)),
+      mTagName(getName(mTag)),
+      mFrameSizeBytes(getContext().getFrameSize()),
+
+      mPlaybackRate(sDefaultPlaybackRate),
+
+      mPlatform(Platform::getInstance()),
+      mMixPortConfig(getContext().getMixPortConfig()),
+      mHalEffects(HalOffloadEffects::getInstance()),
+      mAudExt(AudioExtension::getInstance())
+{
+    initParams();
+}
+
+void StreamOutPrimary::initParams() {
     if (mTag == Usecase::PRIMARY_PLAYBACK) {
         mExt.emplace<PrimaryPlayback>();
     } else if (mTag == Usecase::DEEP_BUFFER_PLAYBACK) {
         mExt.emplace<DeepBufferPlayback>();
     } else if (mTag == Usecase::MEDIA_PLAYBACK) {
         mExt.emplace<MediaPlayback>();
+    } else if (mTag == Usecase::MIRROR_PLAYBACK) {
+        mExt.emplace<MirrorPlayback>();
     } else if (mTag == Usecase::SYS_NOTIFICATION_PLAYBACK) {
         mExt.emplace<SysNotificationPlayback>();
     } else if (mTag == Usecase::NAV_GUIDANCE_PLAYBACK) {
@@ -78,7 +140,7 @@ StreamOutPrimary::StreamOutPrimary(StreamContext&& context, const SourceMetadata
     } else if (mTag == Usecase::REAR_SEAT_PLAYBACK ) {
         mExt.emplace<RearSeatPlayback>();
     } else if (mTag == Usecase::COMPRESS_OFFLOAD_PLAYBACK) {
-        mExt.emplace<CompressPlayback>(offloadInfo.value(), this,
+        mExt.emplace<CompressPlayback>(mOffloadInfo.value(), this,
                                        mMixPortConfig);
     } else if (mTag == Usecase::PCM_OFFLOAD_PLAYBACK) {
         mExt.emplace<PcmOffloadPlayback>(mMixPortConfig);
@@ -98,16 +160,16 @@ StreamOutPrimary::StreamOutPrimary(StreamContext&& context, const SourceMetadata
         mExt.emplace<LowLatencyPlayback>();
     }
     outFlags = mMixPortConfig.flags.value().get<AudioIoFlags::Tag::output>();
-    mAudioDevices = audioDevices;
-    if (audioDevices.size() == 1) {
-        busAddr = audioDevices[0].address.get<AudioDeviceAddress::Tag::id>();
+    if (mAudioDevices.size() == 1) {
+        busAddr = mAudioDevices[0].address.get<AudioDeviceAddress::Tag::id>();
         LOG (VERBOSE) << __func__ << " AudioDeviceAddress: " << busAddr;
     }
     mHwVolumeSupported = isHwVolumeSupported();
     mHwPauseSupported = isHwPauseSupported();
     mHwFlushSupported = isHwFlushSupported();
     LOG(VERBOSE) << __func__ << " Hwpause: " << mHwPauseSupported << " HwFlush: " << mHwFlushSupported;
-    mVolumes.resize(getChannelCount(mMixPortConfig.channelMask.value()));
+    mVolumes.assign(getChannelCount(mMixPortConfig.channelMask.value()), 1.0f);
+    mPortVolumes.assign(mVolumes.size(), 1.0f);
     ioHandle_l = mMixPortConfig.ext.get<AudioPortExt::Tag::mix>().handle;
     std::ostringstream os;
     os << " : usecase: " << mTagName;
@@ -124,6 +186,7 @@ bool StreamOutPrimary::isHwVolumeSupported() {
         case Usecase::VOIP_PLAYBACK:
         case Usecase::NAV_GUIDANCE_PLAYBACK:
         case Usecase::MEDIA_PLAYBACK:
+        case Usecase::MIRROR_PLAYBACK:
         case Usecase::PRIMARY_PLAYBACK:
         case Usecase::DEEP_BUFFER_PLAYBACK:
         case Usecase::ALERTS_PLAYBACK:
@@ -231,9 +294,31 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(int32_t* fd, int64_t* b
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
     }
     attr->type = PAL_STREAM_ULTRA_LOW_LATENCY;
-       auto palDevices = mPlatform.configureAndFetchPalDevices(mMixPortConfig, mTag, mConnectedDevices,
+    std::string mmapBusAddr;
+    for (const auto& device : mConnectedDevices) {
+        if (device.address.getTag() == AudioDeviceAddress::Tag::id) {
+            const std::string& addr = device.address.get<AudioDeviceAddress::Tag::id>();
+            if (addr.find("BUS") != std::string::npos) {
+                mmapBusAddr = addr;
+                break;
+            }
+        }
+    }
+
+    attr->bus_addr = nullptr;
+    if (!mmapBusAddr.empty()) {
+        attr->bus_addr = strdup(mmapBusAddr.c_str());
+        LOG(DEBUG) << __func__ << mLogPrefix << " bus_addr set successfully";
+    } else {
+        LOG(WARNING) << __func__ << mLogPrefix << " No bus address found, bus_addr will be NULL!";
+    }
+    auto palDevices = mPlatform.configureAndFetchPalDevices(mMixPortConfig, mTag, mConnectedDevices,
                                                             true /*dummyDevice*/);
-	   if (!palDevices.size()) {
+    if (!palDevices.size()) {
+        if (attr->bus_addr) {
+            free(attr->bus_addr);
+            attr->bus_addr = nullptr;
+        }
         LOG(ERROR) << __func__ << mLogPrefix << " no connected devices on stream";
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
     }
@@ -243,6 +328,10 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(int32_t* fd, int64_t* b
     if (int32_t ret = ::pal_stream_open(attr.get(), palDevices.size(), palDevices.data(), 0,
                                         nullptr, palFn, cookie, &(this->mPalHandle));
         ret) {
+        if (attr->bus_addr) {
+            free(attr->bus_addr);
+            attr->bus_addr = nullptr;
+        }
         LOG(ERROR) << __func__ << mLogPrefix << " pal stream open failed, ret:" << std::to_string(ret);
         mPalHandle = nullptr;
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
@@ -258,6 +347,10 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(int32_t* fd, int64_t* b
     if (int32_t ret =
                 ::pal_stream_set_buffer_size(this->mPalHandle, nullptr, palBufferConfig.get());
         ret) {
+        if (attr->bus_addr) {
+            free(attr->bus_addr);
+            attr->bus_addr = nullptr;
+        }
         LOG(ERROR) << __func__ << mLogPrefix
                    << " pal_stream_set_buffer_size failed!!! ret:" << std::to_string(ret);
         ::pal_stream_close(mPalHandle);
@@ -272,6 +365,10 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(int32_t* fd, int64_t* b
     int32_t ret = std::get<MMapPlayback>(mExt).createMMapBuffer(frameSize, fd, burstSizeFrames,
                                                                 flags, bufferSizeFrames);
     if (ret != 0) {
+        if (attr->bus_addr) {
+            free(attr->bus_addr);
+            attr->bus_addr = nullptr;
+        }
         LOG(ERROR) << __func__ << mLogPrefix << " create MMap buffer failed!";
         ::pal_stream_close(mPalHandle);
         mPalHandle = nullptr;
@@ -281,7 +378,7 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(int32_t* fd, int64_t* b
     LOG(INFO) << __func__ << mLogPrefix << ": stream is configured";
 
     if (mUseCachedVolume) {
-        setHwVolume(mVolumes);
+        applyVolume();
     }
 
     return ndk::ScopedAStatus::ok();
@@ -498,6 +595,28 @@ void StreamOutPrimary::resume() {
         *actualFrameCount = 0;
         return burstZero();
     }
+
+    /*
+     * Publish this write as in-flight and take a local copy of the handle under one
+     * lock, so that a concurrent shutdown_I() on another thread waits for the write
+     * to finish rather than closing the PAL stream while it is still being
+     * dereferenced. Both must happen under the same lock, otherwise the close could
+     * complete between them and leave palHandle dangling. The write calls below stay
+     * outside the lock: a write is long running and serialising it would stall every
+     * other command on this stream. The helpers use mPalHandle/mHapticsPalHandle
+     * directly, which stay valid because the in-flight marker holds off the close.
+     */
+    pal_stream_handle_t* palHandle = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(mWriteStateMutex);
+        if (mClosing || !mPalHandle) {
+            LOG(WARNING) << __func__ << mLogPrefix << ": stream is closing, skipping write";
+            return ::android::INVALID_OPERATION;
+        }
+        palHandle = mPalHandle;
+        mWriteInFlight = true;
+    }
+
     pal_buffer palBuffer{};
     palBuffer.buffer = static_cast<uint8_t*>(buffer);
     palBuffer.size = frameCount * mFrameSizeBytes;
@@ -508,8 +627,20 @@ void StreamOutPrimary::resume() {
     } else if (mTag == Usecase::HAPTICS_PLAYBACK && mHapticsPalHandle) {
         bytesWritten = hapticsWrite(buffer, frameCount);
     } else {
-        bytesWritten = ::pal_stream_write(mPalHandle, &palBuffer);
+        bytesWritten = ::pal_stream_write(palHandle, &palBuffer);
     }
+
+    /*
+     * Released before any path that can reach shutdown_I() on this thread, such as
+     * onWriteError() below, otherwise the wait in shutdown_I() would deadlock on a
+     * write this same thread is reporting as in-flight.
+     */
+    {
+        std::lock_guard<std::mutex> guard(mWriteStateMutex);
+        mWriteInFlight = false;
+    }
+    mWriteDoneCv.notify_all();
+
     if (bytesWritten < 0) {
         LOG(ERROR) << __func__ << mLogPrefix << " write failed, ret: " << bytesWritten;
        *actualFrameCount = frameCount;
@@ -762,6 +893,60 @@ ndk::ScopedAStatus StreamOutPrimary::getHwVolume(std::vector<float>* _aidl_retur
     return ndk::ScopedAStatus::ok();
 }
 
+ndk::ScopedAStatus StreamOutPrimary::applyVolume() {
+    if (!mPalHandle) {
+        return ndk::ScopedAStatus::ok();
+    }
+
+    std::vector<float> effective(mVolumes.size());
+    for (size_t i = 0; i < mVolumes.size(); i++) {
+        const float portVol = mPortVolumes.empty()
+                                      ? 1.0f
+                                      : mPortVolumes[i < mPortVolumes.size() ? i : 0];
+        effective[i] = mVolumes[i] * portVol;
+    }
+
+    if (int32_t ret = mPlatform.setVolume(mPalHandle, effective); ret) {
+        LOG(ERROR) << __func__ << mLogPrefix << " failed to set volume";
+        return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+    }
+
+    LOG(DEBUG) << __func__ << mLogPrefix << " stream "
+               << ::android::internal::ToString(mVolumes) << " port "
+               << ::android::internal::ToString(mPortVolumes) << " applied "
+               << ::android::internal::ToString(effective);
+    return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus StreamOutPrimary::setPortVolume(const std::vector<float>& in_channelVolumes) {
+    if (!mHwVolumeSupported) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+    }
+
+    if (in_channelVolumes.empty()) {
+        LOG(ERROR) << __func__ << mLogPrefix << " empty port volume";
+        return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+    }
+
+    if (!std::all_of(in_channelVolumes.begin(), in_channelVolumes.end(),
+                     [](float vol) { return (vol >= 0.0f && vol <= 1.0f); })) {
+        LOG(ERROR) << __func__ << mLogPrefix << " out of range port volume "
+                   << ::android::internal::ToString(in_channelVolumes);
+        return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+    }
+
+    mPortVolumes = in_channelVolumes;
+    mUseCachedVolume = true;
+
+    if (!mPalHandle) {
+        LOG(DEBUG) << __func__ << mLogPrefix << " cache port volume "
+                   << ::android::internal::ToString(in_channelVolumes);
+        return ndk::ScopedAStatus::ok();
+    }
+
+    return applyVolume();
+}
+
 ndk::ScopedAStatus StreamOutPrimary::setHwVolume(const std::vector<float>& in_channelVolumes) {
     struct str_parms* hfp_parms = nullptr;
     std::string kvpairs = "";
@@ -786,8 +971,10 @@ ndk::ScopedAStatus StreamOutPrimary::setHwVolume(const std::vector<float>& in_ch
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     }
 
+    mVolumes = in_channelVolumes;
+    mStreamVolumeProgrammed = true;
+
     if (!mPalHandle) {
-        mVolumes = in_channelVolumes;
         mUseCachedVolume = true;
         LOG(DEBUG) << __func__ << mLogPrefix << " cache volume "
                    << ::android::internal::ToString(in_channelVolumes);
@@ -802,15 +989,7 @@ ndk::ScopedAStatus StreamOutPrimary::setHwVolume(const std::vector<float>& in_ch
         return ndk::ScopedAStatus::ok();
     }
 
-    if (int32_t ret = mPlatform.setVolume(mPalHandle, in_channelVolumes); ret) {
-        LOG(ERROR) << __func__ << mLogPrefix << " failed to set volume";
-        return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
-    }
-
-    mVolumes = in_channelVolumes;
-
-    LOG(DEBUG) << __func__ << mLogPrefix << ::android::internal::ToString(mVolumes);
-    return ndk::ScopedAStatus::ok();
+    return applyVolume();
 }
 
 ndk::ScopedAStatus StreamOutPrimary::getPlaybackRateParameters(AudioPlaybackRate* _aidl_return) {
@@ -1013,18 +1192,45 @@ void StreamOutPrimary::updatePalDeviceForBusAddr(struct pal_device* devices, uin
         LOG(ERROR) << __func__ << "invalid input paramter";
         return;
     }
+    bool isMirrorDevice = (std::string::npos != busAddressString.find("MIRROR")) ? true : false;
+    bool isdeviceavaliable = false;
     LOG(DEBUG) << "device: " << devices << "num devices: "<< numDevices;
     std::unordered_map<std::string, pal_device_id_t> busAddressMap = {
             {"BUS08_FRONT_PASSENGER", PAL_DEVICE_OUT_A2B_SPKR},
             {"BUS16_REAR_SEAT", PAL_DEVICE_OUT_A2B2_SPKR}};
-
-    for (uint32_t devIdx = 0; devIdx < numDevices; devIdx++) {
-        auto it = busAddressMap.find(busAddressString);
-        if (it != busAddressMap.end()) {
-            devices[devIdx].id = it->second;
-        } else {
-            LOG(ERROR) << __func__ << "unknown bus address: " << busAddressString;
-            return;  // or some other default value
+    const auto& mirrordevices = mPlatform.getMirrorDevices();
+    const mirrorDevice* matchedDev = nullptr;
+    for (const auto& dev : mirrordevices) {
+        isdeviceavaliable = (busAddressString == dev.src);
+        if(isdeviceavaliable) {
+            matchedDev = &dev;
+            break;
+       }
+    }
+    if (isdeviceavaliable && matchedDev) {
+        for (uint32_t devIdx = 0; devIdx < numDevices; devIdx++) {
+            if (devIdx >= matchedDev->dst.size()) {
+                LOG(ERROR) << __func__ << " dst index out of range for mirror device: " << busAddressString;
+                return;
+            }
+            auto it = busAddressMap.find(matchedDev->dst[devIdx]);
+            if (it != busAddressMap.end()) {
+                devices[devIdx].id = it->second;
+            } else {
+                LOG(ERROR) << __func__ << "unknown bus address: " << busAddressString;
+                return;  // or some other default value
+            }
+        }
+    }
+    else{
+        for (uint32_t devIdx = 0; devIdx < numDevices; devIdx++) {
+            auto it = busAddressMap.find(busAddressString);
+            if (it != busAddressMap.end()) {
+                devices[devIdx].id = it->second;
+            } else {
+                LOG(ERROR) << __func__ << "unknown bus address: " << busAddressString;
+                return;  // or some other default value
+            }
         }
     }
     return;
@@ -1061,6 +1267,7 @@ void StreamOutPrimary::configure() {
     AudioChannelLayout channelLayout;
     AudioChannelLayout hapticChannelLayout;
     auto attr = mPlatform.getPalStreamAttributes(mMixPortConfig, false);
+    char audio_boot_prop[PROPERTY_VALUE_MAX] = {0};
 
     if (!attr) {
         LOG(ERROR) << __func__ << mLogPrefix << " no pal attributes found";
@@ -1093,6 +1300,8 @@ void StreamOutPrimary::configure() {
     } else if (mTag == Usecase::COMPRESS_OFFLOAD_PLAYBACK) {
         attr->type = PAL_STREAM_COMPRESSED;
     } else if (mTag == Usecase::MEDIA_PLAYBACK) {
+        attr->type = PAL_STREAM_PLAYBACK_BUS;
+     } else if (mTag == Usecase::MIRROR_PLAYBACK) {
         attr->type = PAL_STREAM_PLAYBACK_BUS;
     } else if (mTag == Usecase::NAV_GUIDANCE_PLAYBACK) {
         attr->type = PAL_STREAM_PLAYBACK_BUS;
@@ -1172,9 +1381,9 @@ void StreamOutPrimary::configure() {
         mPalHandle = nullptr;
         return;
     }
-
+    requestFocus();
     if (mUseCachedVolume) {
-        setHwVolume(mVolumes);
+        applyVolume();
     }
 
     if (mTag == Usecase::COMPRESS_OFFLOAD_PLAYBACK || mTag == Usecase::PCM_OFFLOAD_PLAYBACK) {
@@ -1194,9 +1403,15 @@ void StreamOutPrimary::configure() {
                     if (streamOutPrimary->isStreamOutPrimary() || streamOutPrimary->isStreamOutMedia()) {
                         /* Get mute status and volumes from PRIMARY_PLAYBACK or MEDIA_PLAYBACK */
                         mMuted = streamOutPrimary->mMuted;
-                        streamOutPrimary->getHwVolume(&Volumes);
-                        for(iter_channel = 0; iter_channel < no_of_channels; iter_channel++) {
-                            mVolumes[iter_channel] = Volumes[0];
+                        if (streamOutPrimary->isStreamVolumeProgrammed()) {
+                            streamOutPrimary->getHwVolume(&Volumes);
+                            for(iter_channel = 0; iter_channel < no_of_channels; iter_channel++) {
+                                mVolumes[iter_channel] = Volumes[0];
+                            }
+                        }
+                        auto portVolumes = streamOutPrimary->getPortVolumes();
+                        if (!portVolumes.empty()) {
+                            mPortVolumes.assign(no_of_channels, portVolumes[0]);
                         }
                         LOG(INFO) << __func__ << " Overriding Offload Volume";
                         break;
@@ -1208,7 +1423,7 @@ void StreamOutPrimary::configure() {
             }
         }
         ModulePrimary::outListMutex.unlock();
-        setHwVolume(mVolumes);
+        applyVolume();
     }
     if (mTag == Usecase::HAPTICS_PLAYBACK) {
 
@@ -1267,7 +1482,18 @@ void StreamOutPrimary::configure() {
         bufConfig.bufferSize = durationMs *
                     (mMixPortConfig.sampleRate.value().value /1000) * frameSizeInBytes;
     }
+
     size_t ringBufSizeInBytes = bufConfig.bufferSize;
+
+    if(attr->type == PAL_STREAM_LOW_LATENCY)
+    {
+        property_get("ro.boot.audio", audio_boot_prop, "");
+        if (strcmp(audio_boot_prop, "ar") == 0) {
+            ringBufSizeInBytes *= 2;
+            LOG(DEBUG) << __func__ << mLogPrefix << "ringBufSizeInBytes doubled here from it's orignal value to " << ringBufSizeInBytes;
+        }
+    }
+
     const size_t ringBufCount = bufConfig.bufferCount;
 
     if (mTag == Usecase::HAPTICS_PLAYBACK && mHapticsPalHandle) {
@@ -1349,7 +1575,7 @@ void StreamOutPrimary::configure() {
     pal_stream_set_mute(mPalHandle, mMuted);
 
     LOG(INFO) << __func__ << mLogPrefix << ": stream is configured";
-    enableOffloadEffects(true);
+    enableOffloadEffects(true, attr->type);
     const auto endTime = std::chrono::steady_clock::now();
     using FloatMillis = std::chrono::duration<float, std::milli>;
     const float palStreamOpenTimeTaken =
@@ -1365,7 +1591,8 @@ void StreamOutPrimary::configure() {
 }
 
 
-void StreamOutPrimary::enableOffloadEffects(const bool enable) {
+void StreamOutPrimary::enableOffloadEffects(const bool enable,
+            pal_stream_type_t palStreamType = PAL_STREAM_INVALID) {
     if (mTag == Usecase::COMPRESS_OFFLOAD_PLAYBACK || mTag == Usecase::PCM_OFFLOAD_PLAYBACK) {
         auto& ioHandle = mMixPortConfig.ext.get<AudioPortExt::Tag::mix>().handle;
         if (enable) {
@@ -1415,9 +1642,25 @@ void StreamOutPrimary::shutdown_I() {
     }
 
     if (karaoke) mAudExt.mKarokeExtension->karaoke_stop();
+    /*
+     * Callers include the power policy callback and the destructor, neither of which
+     * runs on this stream's worker thread and neither of which stops that worker
+     * first. Block further writes and drain any in-flight one before closing, so the
+     * worker cannot be left dereferencing a PAL stream that has been freed.
+     */
+    {
+        std::unique_lock<std::mutex> guard(mWriteStateMutex);
+        mClosing = true;
+        if (!mWriteDoneCv.wait_for(guard, kWriteDrainTimeoutMs,
+                                   [this]() { return !mWriteInFlight; })) {
+            LOG(ERROR) << __func__ << mLogPrefix
+                       << ": timed out draining in-flight write, closing anyway";
+        }
+    }
     mPalHandleMutex.lock();
     if (mPalHandle != nullptr) {
         enableOffloadEffects(false);
+        abandonFocus();
         ::pal_stream_stop(mPalHandle);
         ::pal_stream_close(mPalHandle);
     }
@@ -1434,6 +1677,11 @@ void StreamOutPrimary::shutdown_I() {
     mPalHandle = nullptr;
     mPalHandleMutex.unlock();
     mHapticsPalHandle = nullptr;
+    /* Cleared so a later burst can reconfigure and reuse this stream after standby. */
+    {
+        std::lock_guard<std::mutex> guard(mWriteStateMutex);
+        mClosing = false;
+    }
     LOG(VERBOSE) << __func__ << mLogPrefix;
 }
 

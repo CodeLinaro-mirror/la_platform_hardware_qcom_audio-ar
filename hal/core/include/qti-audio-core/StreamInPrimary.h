@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <chrono>
+#include <condition_variable>
+
 #include <qti-audio-core/AudioUsecase.h>
 #include <qti-audio-core/Stream.h>
 #include <system/audio_effects/effect_uuid.h>
@@ -113,6 +116,17 @@ class StreamInPrimary : public StreamIn, public StreamCommonImpl {
     struct BufferConfig getBufferConfig();
     void applyEffects();
     std::mutex mPalHandleMutex;   /* mutex for palhandle */
+    /*
+     * shutdown_I() can run on a foreign thread (power policy callback, destructor)
+     * while the worker thread is inside pal_stream_read(). These track an in-flight
+     * read so the closing thread waits for it, instead of freeing the PAL stream
+     * under the worker. The read itself is deliberately not serialised.
+     */
+    std::mutex mReadStateMutex;
+    std::condition_variable mReadDoneCv;
+    bool mReadInFlight = false;
+    bool mClosing = false;
+    static constexpr std::chrono::milliseconds kReadDrainTimeoutMs{500};
     bool mAECEnabled = false;
     bool mNSEnabled = false;
     bool mEffectsApplied = true;
