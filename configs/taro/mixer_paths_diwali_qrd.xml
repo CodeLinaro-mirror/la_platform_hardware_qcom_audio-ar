@@ -481,6 +481,14 @@
         <path name="speaker-mono-2" />
     </path>
 
+    <path name="speaker-mono-prot">
+        <path name="speaker-mono" />
+    </path>
+
+    <path name="speaker-mono-2-prot">
+        <path name="speaker-mono-2" />
+    </path>
+
     <path name="voice-speaker-stereo-protected">
         <path name="speaker-prot" />
     </path>
