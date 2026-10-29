@@ -357,13 +357,17 @@ void Platform::customizePalDevices(const AudioPortConfig& mixPortConfig, const U
         auto itr = std::find_if(palDevices.begin(), palDevices.end(), [](const auto& palDevice) {
             return palDevice.id == PAL_DEVICE_OUT_HANDSET;
         });
-        setPalDeviceCustomKey(*itr, "HAC");
+        if (itr != palDevices.end()) {
+            setPalDeviceCustomKey(*itr, "HAC");
+        }
     }
     if (tag == Usecase::BIT_PERFECT_PLAYBACK) {
         auto itr = std::find_if(palDevices.begin(), palDevices.end(), [](const auto& palDevice) {
             return palDevice.id == PAL_DEVICE_OUT_USB_HEADSET;
         });
-        setPalDeviceCustomKey(*itr, "bit_perfect");
+        if (itr != palDevices.end()) {
+            setPalDeviceCustomKey(*itr, "bit_perfect");
+        }
     }
 }
 
