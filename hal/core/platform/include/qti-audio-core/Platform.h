@@ -395,6 +395,7 @@ class Platform {
     ::aidl::android::hardware::audio::core::IModule::ScreenRotation mCurrentScreenRotation{
             ::aidl::android::hardware::audio::core::IModule::ScreenRotation::DEG_0};
     bool mOffloadSpeedSupported = false;
+    bool mSpkrComboRouteSupported = false;
     bool mMicMuted = false;
 
     /* HDR */
