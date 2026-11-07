@@ -134,6 +134,10 @@ class Factory : public BnFactory {
     void getDlSyms_l(DlEntry& entry) REQUIRES(mMutex);
     void closeLibraryIfNoInstance_l(const ::aidl::android::media::audio::common::AudioUuid& uuid)
             REQUIRES(mMutex);
+    bool mEffectDescCacheReady GUARDED_BY(mMutex) = false;
+    std::vector<Descriptor> mEffectDescCache GUARDED_BY(mMutex);
+    bool mProcDescCacheReady GUARDED_BY(mMutex) = false;
+    std::vector<Processing> mProcDescCache GUARDED_BY(mMutex);
 };
 
 } // namespace aidl::qti::effects

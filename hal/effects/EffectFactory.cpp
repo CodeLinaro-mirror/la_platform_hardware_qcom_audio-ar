@@ -23,6 +23,7 @@
 #include <dlfcn.h>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <tuple>
 #include <unordered_set>
 #define LOG_TAG "AHAL_EffectFactoryQti"
@@ -86,24 +87,37 @@ ndk::ScopedAStatus Factory::queryEffects(const std::optional<AudioUuid>& in_type
                                          const std::optional<AudioUuid>& in_proxy_uuid,
                                          std::vector<Descriptor>* _aidl_return) {
     std::lock_guard lg(mMutex);
-    // get the matching list
-    std::vector<Descriptor::Identity> idList;
-    std::copy_if(mIdentitySet.begin(), mIdentitySet.end(), std::back_inserter(idList),
-                 [&](auto& id) {
-                     return (!in_type_uuid.has_value() || in_type_uuid.value() == id.type) &&
-                            (!in_impl_uuid.has_value() || in_impl_uuid.value() == id.uuid) &&
-                            (!in_proxy_uuid.has_value() ||
-                             (id.proxy.has_value() && in_proxy_uuid.value() == id.proxy.value()));
-                 });
-    // query through the matching list
-    for (const auto& id : idList) {
-        Descriptor desc;
-        RETURN_IF_ASTATUS_NOT_OK(getDescriptorWithUuid_l(id.uuid, &desc),
-                                    "getDescriptorFailed");
-        // update proxy UUID with information from config xml
-        desc.common.id.proxy = id.proxy;
-        _aidl_return->emplace_back(std::move(desc));
-        closeLibraryIfNoInstance_l(id.uuid);
+    std::vector<Descriptor> tmp;
+    const std::vector<Descriptor>* source = &mEffectDescCache;
+    if (!mEffectDescCacheReady) {
+        bool allOk = true;
+        for (const auto& id : mIdentitySet) {
+            Descriptor desc;
+            if (getDescriptorWithUuid_l(id.uuid, &desc).isOk()) {
+                desc.common.id.proxy = id.proxy;
+                tmp.emplace_back(std::move(desc));
+            } else {
+                LOG(WARNING) << __func__ << ": getDescriptor failed, skip uuid "
+                             << toString(id.uuid);
+                allOk = false;
+            }
+            closeLibraryIfNoInstance_l(id.uuid);
+        }
+        if (allOk) {
+            mEffectDescCache = std::move(tmp);
+            mEffectDescCacheReady = true;
+            source = &mEffectDescCache;
+        } else {
+            source = &tmp;
+        }
+    }
+    for (const auto& desc : *source) {
+        const auto& id = desc.common.id;
+        if (in_type_uuid.has_value() && in_type_uuid.value() != id.type) continue;
+        if (in_impl_uuid.has_value() && in_impl_uuid.value() != id.uuid) continue;
+        if (in_proxy_uuid.has_value() &&
+            !(id.proxy.has_value() && in_proxy_uuid.value() == id.proxy.value())) continue;
+        _aidl_return->emplace_back(desc);
     }
     LOG(VERBOSE) << __func__ << " return " << _aidl_return->size();
     return ndk::ScopedAStatus::ok();
@@ -112,26 +126,41 @@ ndk::ScopedAStatus Factory::queryEffects(const std::optional<AudioUuid>& in_type
 ndk::ScopedAStatus Factory::queryProcessing(const std::optional<Processing::Type>& in_type,
                                             std::vector<Processing>* _aidl_return) {
     std::lock_guard lg(mMutex);
-    const auto& processings = mConfig.getProcessingMap();
-    // Processing stream type
-    for (const auto& procIter : processings) {
-        if (!in_type.has_value() || in_type.value() == procIter.first) {
-            Processing process = {.type = procIter.first /* Processing::Type */};
-            for (const auto& libs : procIter.second /* std::vector<struct EffectLibraries> */) {
-                for (const auto& lib : libs.libraries /* std::vector<struct Library> */) {
+    std::vector<Processing> tmp;
+    const std::vector<Processing>* source = &mProcDescCache;
+    if (!mProcDescCacheReady) {
+        bool allOk = true;
+        for (const auto& procIter : mConfig.getProcessingMap()) {
+            Processing process = {.type = procIter.first};
+            for (const auto& libs : procIter.second) {
+                for (const auto& lib : libs.libraries) {
                     Descriptor desc;
-                    if (libs.proxyLibrary.has_value()) {
+                    if (libs.proxyLibrary.has_value())
                         desc.common.id.proxy = libs.proxyLibrary.value().uuid;
+                    if (getDescriptorWithUuid_l(lib.uuid, &desc).isOk())
+                        process.ids.emplace_back(desc);
+                    else {
+                        LOG(WARNING) << __func__ << ": getDescriptor failed, skip uuid "
+                                     << toString(lib.uuid);
+                        allOk = false;
                     }
-                    RETURN_IF_ASTATUS_NOT_OK(getDescriptorWithUuid_l(lib.uuid, &desc),
-                                             "getDescriptorFailed");
-                    process.ids.emplace_back(desc);
                     closeLibraryIfNoInstance_l(lib.uuid);
                 }
             }
             LOG(VERBOSE) << __func__ << " insert processing " << process.toString();
-            _aidl_return->emplace_back(process);
+            tmp.emplace_back(process);
         }
+        if (allOk) {
+            mProcDescCache = std::move(tmp);
+            mProcDescCacheReady = true;
+            source = &mProcDescCache;
+        } else {
+            source = &tmp;
+        }
+    }
+    for (const auto& proc : *source) {
+        if (!in_type.has_value() || in_type.value() == proc.type)
+            _aidl_return->emplace_back(proc);
     }
     LOG(VERBOSE) << __func__ << " return " << _aidl_return->size();
     return ndk::ScopedAStatus::ok();
