@@ -204,6 +204,7 @@ ndk::ScopedAStatus Factory::createEffect(const AudioUuid& in_impl_uuid,
     AIBinder_setInheritRt(effectBinder.get(), true);
     mEffectMap[std::weak_ptr<IEffect>(effectSp)] =
             std::make_pair(in_impl_uuid, std::move(effectBinder));
+    mLibsPermanent.insert(in_impl_uuid);
     LOG(DEBUG) << __func__ << ": UUID " << toString(in_impl_uuid) << ": instance "
                 << effectSp.get() << " created successfully";
     return ndk::ScopedAStatus::ok();
@@ -281,6 +282,9 @@ void Factory::closeLibraryIfNoInstance_l(
             const ::aidl::android::media::audio::common::AudioUuid& uuid) {
     auto libIt = mEffectLibMap.find(uuid);
     if (libIt == mEffectLibMap.end()) {
+        return;
+    }
+    if (mLibsPermanent.count(uuid)) {
         return;
     }
     for (const auto& kv : mEffectMap) {

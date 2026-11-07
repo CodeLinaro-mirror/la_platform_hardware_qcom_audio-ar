@@ -111,6 +111,10 @@ class Factory : public BnFactory {
             GUARDED_BY(mMutex);
     std::map<aidl::android::media::audio::common::AudioUuid, std::string> mUuidToLibPath
             GUARDED_BY(mMutex);
+    // Pinned after first createEffect(); binder client refs outlive
+    // mEffectMap so these libs must not be dlclose'd at runtime.
+    std::set<aidl::android::media::audio::common::AudioUuid> mLibsPermanent
+            GUARDED_BY(mMutex);
 
     typedef std::pair<aidl::android::media::audio::common::AudioUuid, ndk::SpAIBinder> EffectEntry;
     std::map<std::weak_ptr<IEffect>, EffectEntry, std::owner_less<>> mEffectMap GUARDED_BY(mMutex);
