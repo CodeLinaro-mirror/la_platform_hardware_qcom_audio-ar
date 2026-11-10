@@ -6,6 +6,7 @@
 #pragma once
 
 #include <PalApi.h>
+#include <PalDefs.h>
 #include <aidl/android/hardware/audio/core/VendorParameter.h>
 #include <aidl/android/media/audio/common/AudioPlaybackRate.h>
 #include <aidl/qti/audio/core/VString.h>
@@ -119,5 +120,11 @@ std::unique_ptr<T, CustomDeletor> allocate(int size) {
     T* obj = reinterpret_cast<T*>(calloc(1, size));
     return std::unique_ptr<T, CustomDeletor>{obj, free};
 }
+
+/**
+ * Returns a default dummy device.
+ * If `isInput` is true, returns an output dummy device; otherwise, an input dummy device.
+ */
+pal_device getDefaultDummyDevice(const bool isInput) noexcept;
 
 } // namespace qti::audio::core
