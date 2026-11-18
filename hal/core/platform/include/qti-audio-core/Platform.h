@@ -126,26 +126,24 @@ class Platform {
      * @param mixPortConfig mixportconfig for which devices are requested
      * @param tag usecase tag
      * @param setDevices vector of devices for which pal devices are requested
-     * @param dummyDevice setDevices can be empty, in that case if client needs
-     * dummy device in form of PAL_DEVICE_[IN/OUT]_DUMMY
+     * @return corresponding PAL devices with configuration.
+     * if `setDevices` are empty or has NONE device, return DUMMY device.
      */
 
     std::vector<pal_device> configureAndFetchPalDevices(
             const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig,
             const Usecase& tag,
-            const std::vector<::aidl::android::media::audio::common::AudioDevice>& setDevices,
-            const bool dummyDevice = false) const;
+            const std::vector<::aidl::android::media::audio::common::AudioDevice>& setDevices)
+            const;
 
-    std::vector<pal_device> getDummyPalDevices(
-            const ::aidl::android::media::audio::common::AudioPortConfig& mixPortConfig) const;
     /*
     * @breif In order to get stream position in the DSP pipeline
-    * 
-    * @param, 
-    * Input Parameters: 
+    *
+    * @param,
+    * Input Parameters:
     * palHandle, a valid stream pal handle
     * sampleRate, a valid stream sample rate
-    * 
+    *
     * Output Parameters:
     * dspFrames, num of frames delivered by DSP
     */
@@ -305,7 +303,6 @@ class Platform {
 
     void updateScreenRotation(const ::aidl::android::hardware::audio::core::IModule::ScreenRotation
                                       in_rotation) noexcept;
-    void setRotation() const noexcept;
     ::aidl::android::hardware::audio::core::IModule::ScreenRotation getCurrentScreenRotation() const
             noexcept;
 
@@ -399,6 +396,7 @@ class Platform {
     ::aidl::android::hardware::audio::core::IModule::ScreenRotation mCurrentScreenRotation{
             ::aidl::android::hardware::audio::core::IModule::ScreenRotation::DEG_0};
     bool mOffloadSpeedSupported = false;
+    bool mSpkrComboRouteSupported = false;
     bool mMicMuted = false;
 
     /* HDR */

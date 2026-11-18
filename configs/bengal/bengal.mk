@@ -168,7 +168,10 @@ PRODUCT_PACKAGES += QRD_arrax_acdb_cal.acdb
 PRODUCT_PACKAGES += QRD_arrax_workspaceFileXml.qwsp
 PRODUCT_PACKAGES += fai__2.0.0_0.1__3.0.0_0.0__eai_1.10.pmd
 PRODUCT_PACKAGES += fai__2.2.0_0.1__3.0.0_0.0__eai_1.10.pmd
+PRODUCT_PACKAGES += fai__2.7.2_0.0__3.0.0_0.0__eai_1.36_enpu2.pmd
+PRODUCT_PACKAGES += fai__2.7.20_0.0__3.0.0_0.0__eai_1.50_adsp.pmd
 PRODUCT_PACKAGES += fai__4.6.1.5_0.0__3.0.0_0.0__3.1.1_0.0__3.2.0_0.0__eai_1.10_enpuv1.pmd
+PRODUCT_PACKAGES += fai__4.6.3_0.0__3.0.0_0.0__eai_1.50_adsp.pmd
 
 ifeq ($(strip $(AUDIO_FEATURE_ENABLED_MCS)), true)
 PRODUCT_PACKAGES += libmcs
@@ -226,9 +229,13 @@ PRODUCT_COPY_FILES += \
 ifneq ($(TARGET_USES_AOSP_FOR_AUDIO), true)
 PRODUCT_COPY_FILES += \
     $(CONFIG_HAL_SRC_DIR)/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_policy_configuration.xml
-
+ifeq ($(filter _612tiny _612tiny_32go, $(TARGET_BOARD_SUFFIX)),)
 PRODUCT_COPY_FILES += \
     $(CONFIG_HAL_SRC_DIR)/audio_module_config_primary.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_module_config_primary.xml
+else
+PRODUCT_COPY_FILES += \
+    $(CONFIG_HAL_SRC_DIR)/bengal_tiny_32_64/audio_module_config_primary.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_module_config_primary.xml
+endif
 endif
 
 PRODUCT_COPY_FILES += \

@@ -189,6 +189,21 @@ bool isOutputSpeakerEarpiece(const AudioDevice& d) noexcept {
     return false;
 }
 
+bool isSpeaker(const AudioDevice& d) noexcept {
+    if (d.type.type == AudioDeviceType::OUT_SPEAKER) {
+        return true;
+    }
+    return false;
+}
+
+bool isHeadPhone(const AudioDevice& d) noexcept {
+    if (d.type.type == AudioDeviceType::OUT_HEADPHONE ||
+        d.type.type == AudioDeviceType::OUT_HEADSET) {
+        return true;
+    }
+    return false;
+}
+
 bool hasOutputSpeakerEarpiece(const std::vector<AudioDevice>& devices) noexcept {
     auto itr = std::find_if(devices.cbegin(), devices.cend(), isOutputSpeakerEarpiece);
     return itr != devices.cend();
@@ -348,6 +363,14 @@ bool setParameter(const VString& parcel, VendorParameter& parameter) noexcept {
         return false;
     }
     return true;
+}
+
+bool isNoneDevice(const AudioDevice& d) noexcept {
+    return d.type.type == AudioDeviceType::NONE;
+}
+
+bool hasNoneDevice(const std::vector<AudioDevice>& devices) noexcept {
+    return std::ranges::any_of(devices, isNoneDevice);
 }
 
 VendorParameter makeVendorParameter(const std::string& id, const std::string& value) {

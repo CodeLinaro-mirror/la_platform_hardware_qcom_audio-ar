@@ -223,8 +223,7 @@ ndk::ScopedAStatus StreamInPrimary::configureMMapStream(MmapBufferDescriptor* de
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
     }
     attr->type = PAL_STREAM_ULTRA_LOW_LATENCY;
-    auto palDevices = mPlatform.configureAndFetchPalDevices(mMixPortConfig, mTag, mConnectedDevices,
-                                                            true /*dummyDevice*/);
+    auto palDevices = mPlatform.configureAndFetchPalDevices(mMixPortConfig, mTag, mConnectedDevices);
 
     uint64_t cookie = reinterpret_cast<uint64_t>(this);
     pal_stream_callback palFn = nullptr;
@@ -371,6 +370,7 @@ void StreamInPrimary::resume() {
         configure();
         if (!mPalHandle) {
             LOG(ERROR) << __func__ << mLogPrefix << ": failed to configure";
+            memset(buffer, 0, frameCount * mFrameSizeBytes);
             *actualFrameCount = frameCount;
             return onReadError(frameCount);
         }
@@ -552,8 +552,10 @@ int32_t StreamInPrimary::setAggregateSinkMetadata(bool voiceActive) {
         return 0;
     }
     auto removeStreams = [&](std::weak_ptr<StreamIn> streamIn) -> bool {
-        if (!streamIn.lock()) return true;
-        return streamIn.lock()->isClosed();
+         if (auto sharedStream = streamIn.lock()) {
+            return sharedStream->isClosed();
+         }
+         return true;
     };
 
     inStreams.erase(std::remove_if(inStreams.begin(), inStreams.end(), removeStreams),

@@ -317,11 +317,27 @@ void Platform::customizePalDevices(const AudioPortConfig& mixPortConfig, const U
 }
 
 std::vector<pal_device> Platform::convertToPalDevices(
-        const std::vector<AudioDevice>& devices) const noexcept {
-    if (devices.size() == 0) {
+        const std::vector<AudioDevice>& inputDevices) const noexcept {
+    if (inputDevices.size() == 0) {
         LOG(ERROR) << __func__ << " the set devices is empty";
         return {};
     }
+
+    std::vector<AudioDevice> devices = inputDevices;
+    bool useCombo = false;
+
+    if (mSpkrComboRouteSupported) {
+        if (devices.size() == 2 &&
+            ((isSpeaker(devices[0]) && isHeadPhone(devices[1])) ||
+             (isSpeaker(devices[1]) && isHeadPhone(devices[0])))) {
+            devices.erase(std::remove_if(devices.begin(), devices.end(), [](const auto& dev) {
+                return isHeadPhone(dev);
+            }), devices.end());
+            useCombo = true;
+            LOG(INFO) << __func__ << " combo spkr+whs routing enabled";
+        }
+    }
+
     std::vector<pal_device> palDevices{devices.size()};
 
     size_t i = 0;
@@ -332,6 +348,10 @@ std::vector<pal_device> Platform::convertToPalDevices(
         }
         palDevices[i].id = palDeviceId;
 
+        if (useCombo && palDevices[i].id == PAL_DEVICE_OUT_SPEAKER) {
+            setPalDeviceCustomKey(palDevices[i], "speaker-and-headphones");
+            LOG(INFO) << __func__ << " setting custom key speaker-and-headphones";
+        }
         /* Todo map each AIDL device type to alteast one PAL device */
         if (palDevices[i].id == PAL_DEVICE_OUT_SPEAKER &&
             device.type.type == AudioDeviceType::OUT_SPEAKER_SAFE) {
@@ -383,36 +403,14 @@ std::vector<pal_device> Platform::convertToPalDevices(
     return palDevices;
 }
 
-std::vector<pal_device> Platform::getDummyPalDevices(const AudioPortConfig& mixPortConfig) const {
-    struct pal_device dummyDevice = {};
-
-    dummyDevice.config.sample_rate = Platform::kDefaultOutputSampleRate;
-    dummyDevice.config.bit_width = Platform::kDefaultPCMBidWidth;
-    dummyDevice.config.aud_fmt_id = Platform::kDefaultPalPCMFormat;
-    dummyDevice.config.ch_info.channels = 2;
-
-    if (isInputMixPortConfig(mixPortConfig)) {
-        dummyDevice.id = PAL_DEVICE_IN_DUMMY;
-    } else {
-        dummyDevice.id = PAL_DEVICE_OUT_DUMMY;
-    }
-
-    return {dummyDevice};
-}
-
 /**
  * API is common for both Output and input streams
  */
 std::vector<pal_device> Platform::configureAndFetchPalDevices(
         const AudioPortConfig& mixPortConfig, const Usecase& tag,
-        const std::vector<AudioDevice>& devices, const bool dummyDevice) const {
-    if (devices.empty()) {
-        if (dummyDevice) {
-            return getDummyPalDevices(mixPortConfig);
-        } else {
-            LOG(ERROR) << __func__ << " the set devices is empty";
-            return {};
-        }
+        const std::vector<AudioDevice>& devices) const {
+    if (devices.empty() || hasNoneDevice(devices)) {
+            return {getDefaultDummyDevice(isInputMixPortConfig(mixPortConfig))};
     }
     auto palDevices = convertToPalDevices(devices);
 
@@ -862,20 +860,6 @@ void Platform::updateScreenRotation(const IModule::ScreenRotation in_rotation) n
     }
 
     mCurrentScreenRotation = in_rotation;
-}
-
-void Platform::setRotation() const noexcept {
-    pal_param_device_rotation_t paramDeviceRotation{};
-    paramDeviceRotation.rotation_type =
-        (mCurrentScreenRotation == IModule::ScreenRotation::DEG_270) ?
-        PAL_SPEAKER_ROTATION_RL : PAL_SPEAKER_ROTATION_LR;
-
-    if (int32_t ret = ::pal_set_param(PAL_PARAM_ID_DEVICE_ROTATION,
-                                      &paramDeviceRotation,
-                                      sizeof(pal_param_device_rotation_t)); ret) {
-        LOG(ERROR) << __func__ << ": PAL_PARAM_ID_DEVICE_ROTATION failed： " << ret;
-        return;
-    }
 }
 
 IModule::ScreenRotation Platform::getCurrentScreenRotation() const noexcept {
@@ -1634,6 +1618,8 @@ Platform::Platform() {
     mSndCardStatus = CARD_STATUS_ONLINE;
     LOG(VERBOSE) << __func__ << " pal register global callback successful";
     mOffloadSpeedSupported = property_get_bool("vendor.audio.offload.playspeed", true);
+    mSpkrComboRouteSupported = property_get_bool("vendor.audio.feature.use_spkr_hs_combo.enable", false);
+    LOG(INFO) << __func__ << " mSpkrComboRouteSupported: " << mSpkrComboRouteSupported;
     MicrophoneInfoParser micInfoParser;
     mMicrophoneInfo = micInfoParser.getMicrophoneInfo();
     mMicrophoneDynamicInfoMap = micInfoParser.getMicrophoneDynamicInfoMap();
