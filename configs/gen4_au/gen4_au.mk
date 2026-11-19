@@ -201,9 +201,9 @@ endif
 PRODUCT_COPY_FILES += \
     $(TOPDIR)vendor/qcom/opensource/audio-hal-ar/primary-hal/configs/gen4_au/audio_module_config_primary.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_ar/audio_module_config_primary.xml
 
-#dont push dual bt files for HGY/CMU HYP
+#dont push dual bt files for HGY/CMU HYP and CDC HQX HYP
 ifneq (,$(filter W Baklava 16 CinnamonBun 17, $(PLATFORM_VERSION)))
-ifeq (,$(filter gen4_gvm_gy gen4_gvm_gy_sgt gen4_gvm_cmu, $(TARGET_BOARD_PLATFORM)$(TARGET_BOARD_SUFFIX)$(TARGET_BOARD_DERIVATIVE_SUFFIX)))
+ifeq (,$(filter gen4_gvm_gy gen4_gvm_gy_sgt gen4_gvm_cmu gen4_gvm_cdccomm gen4_gvm_cdcsdv gen4_gvm_cdccomm_cev gen4_gvm_cdcsdv_cev, $(TARGET_BOARD_PLATFORM)$(TARGET_BOARD_SUFFIX)$(TARGET_BOARD_DERIVATIVE_SUFFIX)))
 PRODUCT_COPY_FILES += \
     $(TOPDIR)vendor/qcom/opensource/audio-hal-ar/primary-hal/configs/gen4_au/bluetooth_with_le_qti_audio_policy_configuration_dualbt.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_qti_audio_policy_configuration.xml \
     $(TOPDIR)vendor/qcom/opensource/audio-hal-ar/primary-hal/configs/gen4_au/car_audio_configuration_dualbt.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_ar/car_audio_configuration_dualbt.xml \
