@@ -17,8 +17,10 @@ LOCAL_CFLAGS := \
     -Werror \
     -Wthread-safety
 
-LOCAL_VINTF_FRAGMENTS := \
-    ../../configs/$(TARGET_BOARD_PLATFORM)/manifest_audio_qti_services.xml
+ifneq ($(call is-board-platform-in-list, parrot),true)
+    LOCAL_VINTF_FRAGMENTS := \
+        ../../configs/$(TARGET_BOARD_PLATFORM)/manifest_audio_qti_services.xml
+endif
 
 LOCAL_SRC_FILES := \
     CoreService.cpp \
