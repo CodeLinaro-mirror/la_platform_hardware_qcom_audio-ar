@@ -35,6 +35,7 @@
 #include <libxml/xinclude.h>
 #include <media/stagefright/foundation/MediaDefs.h>
 #include <cutils/properties.h>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <unordered_map>
@@ -183,12 +184,20 @@ static int32_t findPortIdByTagName(const std::vector<AudioPort>& ports, std::str
 }
 
 /*
-* Search order for audio_module_config_primary.xml
-* odm/etc/
-* vendor/etc/audio/sku_<> if sku is defined / sku specific file is needed
-* vendor/etc/audio
-* vendor/etc
-*/
+ * Search order for audio_module_config_primary.xml
+ * odm/etc/
+ * vendor/etc/audio/sku_<> if sku is defined / sku specific file is needed
+ * vendor/etc/audio
+ * vendor/etc
+ *
+ * Sound-card variant selection:
+ * The base file name "audio_module_config_primary.xml" can be overridden by a
+ * card-specific file that follows the naming convention:
+ *   audio_module_config_primary_<suffix>.xml
+ *
+ * If no card-specific file is found in any search path the default
+ * "audio_module_config_primary.xml" is used as fallback.
+ */
 
 static std::vector<std::string> getAudioHalConfigurationPaths() {
      static const std::vector<std::string> paths = []() {
@@ -214,6 +223,72 @@ static std::string getReadAbleConfigurationFile(const char* fileName) {
         }
     }
     return {};
+}
+
+/*
+ * Read /proc/asound/cards and return the variant suffix for card index 0.
+ * Returns an empty string on any parse failure.
+ */
+
+static std::string getSoundCardSuffix() {
+    static const std::string kAsoundCards = "/proc/asound/cards";
+    std::ifstream file(kAsoundCards);
+    if (!file.is_open()) {
+        LOG(WARNING) << __func__ << ": cannot open " << kAsoundCards;
+        return {};
+    }
+
+    std::string line;
+    while (std::getline(file, line)) {
+        if (line.find('[') == std::string::npos) continue;
+
+        static const std::string kSep = " - ";
+        auto sepPos = line.find(kSep);
+        if (sepPos == std::string::npos) continue;
+
+        std::string longName = line.substr(sepPos + kSep.size());
+        auto end = longName.find_last_not_of(" \t\r\n");
+        if (end == std::string::npos) continue;
+        longName = longName.substr(0, end + 1);
+
+        auto first = longName.find('-');
+        if (first == std::string::npos) {
+            LOG(WARNING) << __func__ << ": no hyphen in long name '" << longName << "'";
+            return {};
+        }
+        auto second = longName.find('-', first + 1);
+        std::string suffix = (second != std::string::npos)
+                ? longName.substr(first + 1, second - first - 1)
+                : longName.substr(first + 1);
+
+        LOG(INFO) << __func__ << ": long name='" << longName << "' suffix='" << suffix << "'";
+        return suffix;
+    }
+
+    LOG(WARNING) << __func__ << ": no card entry found in " << kAsoundCards;
+    return {};
+}
+
+/*
+ * Return the config file name to use.
+ * Tries "audio_module_config_primary_<suffix>.xml" first (in all search paths).
+ * Falls back to kPrimaryModuleConfigFileName if nothing is found.
+ */
+static std::string resolveConfigFileName() {
+    const std::string suffix = getSoundCardSuffix();
+    if (!suffix.empty()) {
+        const std::string base = kPrimaryModuleConfigFileName;
+        const std::string ext = ".xml";
+        const std::string stem = base.substr(0, base.size() - ext.size());
+        const std::string candidate = stem + "_" + suffix + ext;
+        if (!getReadAbleConfigurationFile(candidate.c_str()).empty()) {
+            LOG(INFO) << __func__ << ": using card-specific config '" << candidate << "'";
+            return candidate;
+        }
+        LOG(INFO) << __func__ << ": card-specific config '" << candidate
+                  << "' not found, falling back to default";
+    }
+    return kPrimaryModuleConfigFileName;
 }
 
 static void fillProfile(AudioProfile* profile, const std::string& name,
@@ -695,7 +770,7 @@ static std::unique_ptr<ModuleConfig> getModuleConfig(const xsd::Modules::Module&
 
 // static
 std::unique_ptr<ModuleConfig> ModuleConfig::getPrimaryConfiguration() {
-    auto filePath = getReadAbleConfigurationFile(kPrimaryModuleConfigFileName.c_str());
+    auto filePath = getReadAbleConfigurationFile(resolveConfigFileName().c_str());
     LOG(INFO) << __func__ << ": parse " << filePath;
     auto xsdConfig = xsd::read(filePath.c_str());
     if (!xsdConfig.has_value()) {

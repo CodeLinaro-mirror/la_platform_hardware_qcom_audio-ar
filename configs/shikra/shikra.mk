@@ -54,6 +54,9 @@ PRODUCT_COPY_FILES += \
     $(CONFIG_PAL_SRC_DIR)/resourcemanager_shikra_cpu.xml:$(CONFIG_SKU_OUT_DIR)/resourcemanager_shikra_cpu.xml \
     $(CONFIG_PAL_SRC_DIR)/mcs_defs_shikra_dsp.xml:$(CONFIG_SKU_OUT_DIR)/mcs_defs_shikra_dsp.xml \
     $(CONFIG_PAL_SRC_DIR)/mcs_defs_shikra_cpu.xml:$(CONFIG_SKU_OUT_DIR)/mcs_defs_shikra_cpu.xml \
+    $(CONFIG_PAL_SRC_DIR)/mixer_paths_shikra_iqs.xml:$(CONFIG_SKU_OUT_DIR)/mixer_paths_shikra_iqs.xml \
+    $(CONFIG_PAL_SRC_DIR)/resourcemanager_shikra_iqs.xml:$(CONFIG_SKU_OUT_DIR)/resourcemanager_shikra_iqs.xml \
+    $(CONFIG_PAL_SRC_DIR)/mcs_defs_shikra_iqs.xml:$(CONFIG_SKU_OUT_DIR)/mcs_defs_shikra_iqs.xml \
     $(CONFIG_PAL_SRC_DIR)/usecaseKvManager.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usecaseKvManager.xml \
     $(CONFIG_PAL_SRC_DIR)/plugin_manager.xml:$(CONFIG_SKU_OUT_DIR)/plugin_manager.xml \
     vendor/qcom/opensource/audio-hal/primary-hal/configs/common/media_codecs_vendor_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_vendor_audio.xml \
@@ -77,7 +80,8 @@ $(foreach DEVICE_SKU, $(QCV_FAMILY_SKUS), \
     $(CONFIG_HAL_SRC_DIR)/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_$(DEVICE_SKU)_qssi/audio_policy_configuration.xml)
 
 PRODUCT_COPY_FILES += \
-    $(CONFIG_HAL_SRC_DIR)/audio_module_config_primary.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_module_config_primary.xml
+    $(CONFIG_HAL_SRC_DIR)/audio_module_config_primary.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_module_config_primary.xml \
+    $(CONFIG_HAL_SRC_DIR)/audio_module_config_primary_dsp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/audio_module_config_primary_dsp.xml
 endif
 
 # XML config file for memory logger
