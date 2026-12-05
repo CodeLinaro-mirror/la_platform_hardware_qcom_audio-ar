@@ -392,6 +392,9 @@ ndk::ScopedAStatus StreamOutPrimary::configureMMapStream(MmapBufferDescriptor* d
         return ret;
     }
     mIsPaused = true;
+    if (mTag == Usecase::DIRECT_PCM_PLAYBACK) {
+         std::get<DirectPcmPlayback>(mExt).onPause(mPalHandle);
+    }
     LOG(DEBUG) << __func__ << mLogPrefix;
     return ::android::OK;
 }
@@ -1129,12 +1132,18 @@ void StreamOutPrimary::configure() {
     }
     auto bufConfig = getBufferConfig();
     if (mTag == Usecase::ULL_PLAYBACK) {
-        //The buffer size for ULL_PLAYBACK set to PAL should not be more than 2ms
-        const size_t durationMs = 1; // set to 1ms
-        size_t frameSizeInBytes = getFrameSizeInBytes(
-                mMixPortConfig.format.value(), mMixPortConfig.channelMask.value());
-        bufConfig.bufferSize = durationMs *
-                    (mMixPortConfig.sampleRate.value().value /1000) * frameSizeInBytes;
+        char vendor_sku[PROPERTY_VALUE_MAX] = {'\0'};
+        if (property_get("ro.boot.product.vendor.sku", vendor_sku, "") <= 0) {
+            LOG(WARNING) << __func__ << mLogPrefix << " failed to get property for the vendor_sku";
+        }
+        if (strcmp(vendor_sku, "bourtzi") != 0) {
+            //The buffer size for ULL_PLAYBACK set to PAL should not be more than 2ms
+            const size_t durationMs = 1; // set to 1ms
+            size_t frameSizeInBytes = getFrameSizeInBytes(
+                    mMixPortConfig.format.value(), mMixPortConfig.channelMask.value());
+            bufConfig.bufferSize = durationMs *
+                        (mMixPortConfig.sampleRate.value().value /1000) * frameSizeInBytes;
+        }
     }
     size_t ringBufSizeInBytes = bufConfig.bufferSize;
     const size_t ringBufCount = bufConfig.bufferCount;
@@ -1226,6 +1235,10 @@ void StreamOutPrimary::configure() {
     if (mPlaybackRate != sDefaultPlaybackRate) {
         LOG(DEBUG) << __func__ << mLogPrefix << ": using playspeed " << mPlaybackRate.speed;
         mPlatform.setPlaybackRate(mPalHandle, mTag, mPlaybackRate);
+    }
+
+    if (mTag == Usecase::DIRECT_PCM_PLAYBACK) {
+        std::get<DirectPcmPlayback>(mExt).onConfigure();
     }
 
     LOG(INFO) << __func__ << mLogPrefix << ": stream is configured with " << mConnectedDevices;
