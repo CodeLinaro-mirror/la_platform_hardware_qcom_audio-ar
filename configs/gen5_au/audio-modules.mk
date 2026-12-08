@@ -8,6 +8,15 @@ endif
 #Packages that should not be installed in QMAA are enabled here
 ifneq ($(AUDIO_MODULES_DISABLED),true)
 
+#AGM
+AUDIO_AGM := agmplay
+AUDIO_AGM += agmcap
+AUDIO_AGM += agmhostless
+AUDIO_AGM += agmcompressplay
+AUDIO_AGM += agmcompresscap
+AUDIO_AGM += agmvoiceui
+AUDIO_AGM += libagmmixer
+
 #PAL Module
 AUDIO_PAL := libar-pal
 AUDIO_PAL += lib_bt_bundle
@@ -67,6 +76,7 @@ AUDIO_PAL += libdev_ultrasound
 AUDIO_PAL += libdev_usb
 AUDIO_PAL += libdev_hfpuplink
 AUDIO_PAL += libdev_hfpdownlink
+AUDIO_PAL += libdev_eavb
 
 AUDIO_ACDB := workspaceFileXml.qwsp
 AUDIO_ACDB += acdb_cal.acdb
@@ -74,6 +84,7 @@ AUDIO_ACDB += acdb_cal.acdbdelta
 
 AUDIO_MODULES += $(AUDIO_PAL)
 AUDIO_MODULES += $(AUDIO_ACDB)
+AUDIO_MODULES += $(AUDIO_AGM)
 
 # Qti GEF AR
 AUDIO_MODULES += libqtigefar
@@ -84,7 +95,7 @@ AUDIO_AWE += libvui_intf
 AUDIO_AWE += libcustomva_intf
 AUDIO_AWE += libhotword_intf
 AUDIO_AWE += libarmemlog
-AUDIO_AWE += libtinyalsav2
+AUDIO_AWE += liboss_tinyalsa
 AUDIO_AWE += libvui_dmgr_client
 AUDIO_MODULES += $(AUDIO_AWE)
 

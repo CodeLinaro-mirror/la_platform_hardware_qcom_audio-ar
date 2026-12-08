@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <chrono>
+#include <condition_variable>
+
 #include <qti-audio-core/AudioUsecase.h>
 #include <qti-audio-core/HalOffloadEffects.h>
 #include <qti-audio-core/Stream.h>
@@ -25,10 +28,15 @@ class StreamOutPrimary : public StreamOut, public StreamCommonImpl, public Platf
     StreamOutPrimary(StreamContext&& context,
                      const ::aidl::android::hardware::audio::common::SourceMetadata& sourceMetadata,
                      const std::optional<::aidl::android::media::audio::common::AudioOffloadInfo>&
-                             offloadInfo,
-                             std::vector<AudioDevice> AudioDevices);
+                             offloadInfo, std::vector<AudioDevice> AudioDevices);
+    StreamOutPrimary(StreamContext&& context,
+                        const ::aidl::android::hardware::audio::common::SourceMetadata& sourceMetadata,
+                        const std::optional<::aidl::android::media::audio::common::AudioOffloadInfo>&
+                                offloadInfo, std::vector<AudioDevice> AudioDevices, AudioExtension& audExt, const Usecase tag,
+                                        HalOffloadEffects& halEffects);
 
     virtual ~StreamOutPrimary() override;
+    void initParams();
     int32_t setAggregateSourceMetadata(bool voiceActive) override;
     std::string getAddress() { return busAddr; };
     std::string setAddress(std::string Address);
@@ -110,6 +118,8 @@ class StreamOutPrimary : public StreamOut, public StreamCommonImpl, public Platf
     void onError() override;
     std::vector<::aidl::android::media::audio::common::AudioDevice> mAudioDevices; /* AudioDevices for Effects */
     uint64_t mBytesWritten; /* total bytes written, not cleared when entering standby */
+    virtual void requestFocus() {};
+    virtual void abandonFocus() {};
     bool mMuted = false;
     std::vector <::aidl::android::media::audio::common::AudioDevice>& getAudioDevice() {
         return mAudioDevices;
@@ -141,7 +151,8 @@ class StreamOutPrimary : public StreamOut, public StreamCommonImpl, public Platf
     ::android::status_t onWriteError(const size_t sleepFrameCount);
 
     // This API calls startEffect/stopEffect only on offload/pcm offload outputs.
-    void enableOffloadEffects(const bool enable);
+    virtual void enableOffloadEffects(const bool enable,
+        pal_stream_type_t palStreamType);
     int64_t GetRenderLatency(std::string address);
     // API which are *_I are internal
     ndk::ScopedAStatus configureConnectedDevices_I();
@@ -188,12 +199,23 @@ class StreamOutPrimary : public StreamOut, public StreamCommonImpl, public Platf
     // references
     Platform& mPlatform{Platform::getInstance()};
     const ::aidl::android::media::audio::common::AudioPortConfig& mMixPortConfig;
-    HalOffloadEffects& mHalEffects{HalOffloadEffects::getInstance()};
-    AudioExtension& mAudExt{AudioExtension::getInstance()};
+    HalOffloadEffects& mHalEffects;
+    AudioExtension& mAudExt;
     int64_t GetSourceLatency();
   private:
     int32_t outFlags;
     std::mutex mPalHandleMutex;   /* mutex for palhandle */
+    /*
+     * shutdown_I() can run on a foreign thread (power policy callback, destructor)
+     * while the worker thread is inside pal_stream_write(). These track an in-flight
+     * write so the closing thread waits for it, instead of freeing the PAL stream
+     * under the worker. The write itself is deliberately not serialised.
+     */
+    std::mutex mWriteStateMutex;
+    std::condition_variable mWriteDoneCv;
+    bool mWriteInFlight = false;
+    bool mClosing = false;
+    static constexpr std::chrono::milliseconds kWriteDrainTimeoutMs{500};
     std::string mLogPrefix = "";
     bool isHwVolumeSupported();
     ndk::ScopedAStatus applyVolume();
