@@ -2252,7 +2252,7 @@ int StreamOutPrimary::SetVolume(float left , float right) {
         volume_->volume_pair[1].channel_mask = 0x10;
         volume_->volume_pair[1].vol = right;
     }
-
+    volume_->isDucking = false;
     /* if stream is not opened already cache the volume and set on open */
     if (pal_stream_handle_) {
         ret = pal_stream_set_volume(pal_stream_handle_, volume_);
@@ -3735,6 +3735,7 @@ int StreamInPrimary::SetGain(float gain) {
         goto done;
     }
     volume->no_of_volpair = 1;
+    volume->isDucking = false;
     volume->volume_pair[0].channel_mask = 0x03;
     volume->volume_pair[0].vol = gain;
     if (pal_stream_handle_) {
